@@ -3,11 +3,16 @@ from concurrent.futures import ThreadPoolExecutor
 from tests.conftest import make_account
 
 
+def _ticked(emotion):
+    """A feeling the person kept. Only these are stored."""
+    return [{"emotion": emotion, "score": 0.8, "confirmed": True, "source": "ai"}]
+
+
 def test_users_cannot_touch_each_others_entries(client):
     a = make_account(client, prefix="a")
     b = make_account(client, prefix="b")
-    ea = a.post("/entries", json={"text": "A's private happy thoughts"}).json()
-    eb = b.post("/entries", json={"text": "B's private anxious thoughts"}).json()
+    ea = a.post("/entries", json={"text": "A's private happy thoughts", "emotions": _ticked("joy")}).json()
+    eb = b.post("/entries", json={"text": "B's private anxious thoughts", "emotions": _ticked("anxiety")}).json()
 
     assert a.get("/entries/%s" % eb["id"]).status_code == 404
     assert a.patch("/entries/%s" % eb["id"], json={"text": "hacked"}).status_code == 404
@@ -86,9 +91,9 @@ def test_delete_account_cascades(client, db):
     acct = make_account(client)
     acct.patch("/settings", json={"display_name": "Gone"})
     for i in range(3):
-        acct.post("/entries", json={"text": "grateful and happy %d" % i})
+        acct.post("/entries", json={"text": "grateful and happy %d" % i, "emotions": _ticked("gratitude")})
     assert db.query(JournalEntry).filter_by(user_id=acct.id).count() == 3
-    assert db.query(EntryEmotion).filter_by(user_id=acct.id).count() > 0
+    assert db.query(EntryEmotion).filter_by(user_id=acct.id).count() == 3
 
     assert acct.delete("/auth/me", json={"password": "wrong-wrong-1"}).status_code == 400
     r = acct.delete("/auth/me", json={"password": acct.password})

@@ -123,6 +123,44 @@ class EmailVerification(Base):
     )
 
 
+class UserPrefs(Base):
+    """Per-user fields added after v2 shipped.
+
+    `user_settings` cannot grow new columns (create_all does not migrate), so
+    anything new about a user lives here. Removed with the user by the DB's
+    ON DELETE CASCADE.
+    """
+
+    __tablename__ = "user_prefs"
+
+    user_id: Mapped[str] = mapped_column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # When the person answered "Want buddy to suggest feelings?". Until this is
+    # set, nothing is analysed or kept beyond the entry itself.
+    analysis_asked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
+
+
+class PasswordReset(Base):
+    """One-time password reset links. Only a hash of the token is stored."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False
+    )
+
+
 class JournalEntry(Base):
     __tablename__ = "journal_entries"
     __table_args__ = (

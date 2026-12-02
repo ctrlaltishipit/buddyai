@@ -76,6 +76,12 @@ class Settings:
     VERIFICATION_MAX_ATTEMPTS: int = 5
     VERIFICATION_RESEND_COOLDOWN: timedelta = timedelta(seconds=30)
 
+    # Password reset: a one-time link, never a new password by email.
+    RESET_TTL: timedelta = timedelta(minutes=30)
+    RESET_COOLDOWN: timedelta = timedelta(seconds=60)
+    # Origin of the web app, used to build links in emails.
+    APP_BASE_URL: str = os.getenv("BUDDY_APP_BASE_URL", "http://localhost:5173").rstrip("/")
+
     # DB
     DATABASE_URL: str = os.getenv(
         "BUDDY_DATABASE_URL", "sqlite:///./buddy.db"

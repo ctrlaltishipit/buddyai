@@ -14,28 +14,16 @@ import { MessageCircle, PenLine } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
 import { MoodCheckIn } from "../components/MoodCheckIn";
 import { EmotionPill } from "../components/EmotionPill";
+import { FeatureOptions } from "../components/FeatureOptions";
 import { entriesApi, insightsApi } from "../lib/api";
-import { dateLine, firstName, formatEntryStamp, greetingFor } from "../lib/constants";
+import { dateLine, firstName, formatEntryStamp, greetingFor, isLateHours } from "../lib/constants";
+import { visibleEmotions } from "../lib/entries";
 import { moodColor, moodDeep } from "../lib/mood-colors";
 import { useStore } from "../lib/store";
-import type { EmotionScore, JournalEntry } from "../lib/types";
+import type { EmotionScore } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 
 // ---------- small local helpers ----------
-
-/** Confirmed emotions, falling back to every emotion when none are confirmed. */
-function visibleEmotions(entry: JournalEntry): EmotionScore[] {
-  const confirmed = entry.emotions.filter((e) => e.confirmed);
-  const list = confirmed.length ? confirmed : entry.emotions;
-  // De-dupe by name, keep the entry's order (backend orders by score).
-  const seen = new Set<string>();
-  return list.filter((e) => {
-    const key = e.emotion.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
 
 /** 4px rail: gradient of the first two emotion colors, solid if one, neutral if none. */
 function railBackground(emotions: EmotionScore[]): string {
@@ -106,7 +94,8 @@ export function Home() {
         </>
       );
     } else if (s.total_entries === 0) {
-      lean = "Nothing here yet, and that's okay. When you're ready, write a few lines about what's on your mind.";
+      lean =
+        "Some nights don't feel big enough to tell anyone. They still count here. Tap how you feel below, or write a line, and your map starts tonight.";
     } else {
       lean = "No strong lean this week, and that's a valid shape too.";
     }
@@ -123,6 +112,11 @@ export function Home() {
           <h1 className="h-display" style={{ fontSize: 36, overflowWrap: "anywhere" }}>
             Hello, {name}.
           </h1>
+          {isLateHours() && (
+            <p className="m-0 text-[14.5px] text-app-sub" style={{ marginTop: 6 }}>
+              It's late. Nothing here has to be big to count.
+            </p>
+          )}
         </div>
         <span className="text-[13.5px] text-app-faint">{dateLine()}</span>
       </div>
@@ -186,7 +180,7 @@ export function Home() {
       </section>
 
       {/* The lowest-effort way onto the map, above the actions that need writing. */}
-      <section style={{ marginTop: 16 }} aria-label="Quick check-in" data-tour="home-checkin">
+      <section style={{ marginTop: 16 }} aria-label="Quick check-in" data-tour="home-checkin" id="checkin" tabIndex={-1} className="outline-none">
         <MoodCheckIn />
       </section>
 
@@ -321,6 +315,8 @@ export function Home() {
           </ul>
         )}
       </section>
+
+      <FeatureOptions empty={recent.data?.total === 0} />
     </div>
   );
 }

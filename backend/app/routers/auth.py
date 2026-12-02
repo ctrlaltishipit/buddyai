@@ -1,11 +1,10 @@
-"""/auth/* — signup, login, me, verify, resend-code, forgot/change password, delete."""
+"""/auth/*: signup, login, me, verify, resend-code, forgot/reset/change password, delete."""
 from __future__ import annotations
 
 import hashlib
 import math
 import os
 import secrets
-import string
 import uuid
 from typing import Optional
 
@@ -16,7 +15,7 @@ from ..config import settings as cfg
 from ..db import get_db
 from ..deps import get_current_user
 from ..mailer import send_email
-from ..models import EmailVerification, User, UserSettings
+from ..models import EmailVerification, PasswordReset, User, UserSettings
 from ..schemas import (
     ChangePasswordRequest,
     DeleteAccountRequest,
@@ -24,6 +23,7 @@ from ..schemas import (
     ForgotPasswordResponse,
     LoginRequest,
     OkResponse,
+    ResetPasswordRequest,
     SessionResponse,
     SignupRequest,
     TokenResponse,
@@ -39,25 +39,21 @@ from ..services.settings import get_or_create_settings, settings_out
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-# Pool deliberately excludes ambiguous characters (0/O, 1/l/I) for clean copy-paste.
-_TEMP_PW_ALPHABET = "".join(
-    c for c in string.ascii_letters + string.digits if c not in "0OIl1"
-)
+RESET_LINK_INVALID = "This link has expired or was already used. Ask for a new one."
 
 
-def _make_temp_password(length: int = 12) -> str:
-    return "".join(secrets.choice(_TEMP_PW_ALPHABET) for _ in range(length))
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _forgot_password_email_body(temp_pw: str) -> str:
+def _reset_email_body(link: str) -> str:
+    minutes = int(cfg.RESET_TTL.total_seconds() // 60)
     return (
-        "Hi,\n\n"
-        "Someone (hopefully you) asked Buddy to reset the password for this account.\n\n"
-        "Your new temporary password is:\n\n"
-        f"    {temp_pw}\n\n"
-        "Sign in with it, then change it from Settings as soon as you can.\n"
-        "If this wasn't you, no action is needed. Only this email received the password.\n\n"
-        "Buddy\n"
+        "Someone asked to reset the password for your buddy account. "
+        "If it was you, set a new one here. "
+        f"The link works for {minutes} minutes.\n\n"
+        f"{link}\n\n"
+        "If it wasn't you, ignore this email and your password stays the same.\n"
     )
 
 
@@ -65,10 +61,10 @@ def _verification_email_body(code: str) -> str:
     minutes = int(cfg.VERIFICATION_TTL.total_seconds() // 60)
     return (
         "Hi,\n\n"
-        "Your Buddy verification code is:\n\n"
+        "Your buddy verification code is:\n\n"
         f"    {code}\n\n"
-        f"It expires in {minutes} minutes. If you didn't sign up for Buddy, you can ignore this.\n\n"
-        "Buddy\n"
+        f"It expires in {minutes} minutes. If you didn't sign up for buddy, you can ignore this.\n\n"
+        "buddy\n"
     )
 
 
@@ -83,7 +79,7 @@ def _to_public(u: User) -> UserPublic:
 
 
 def _session(db: Session, user: User) -> SessionResponse:
-    return SessionResponse(user=_to_public(user), settings=settings_out(get_or_create_settings(db, user)))
+    return SessionResponse(user=_to_public(user), settings=settings_out(db, get_or_create_settings(db, user)))
 
 
 # ---------- verification codes ----------
@@ -115,7 +111,7 @@ def _issue_code(db: Session, user: User) -> VerificationInfo:
     row.expires_at = now + cfg.VERIFICATION_TTL
     row.attempts = 0
     row.last_sent_at = now
-    send_email(to=user.email, subject="Your Buddy verification code", body=_verification_email_body(code))
+    send_email(to=user.email, subject="Your buddy verification code", body=_verification_email_body(code))
     return VerificationInfo(
         sent=True,
         expires_in_seconds=int(cfg.VERIFICATION_TTL.total_seconds()),
@@ -150,7 +146,7 @@ def signup(body: SignupRequest, db: Session = Depends(get_db)) -> TokenResponse:
     return TokenResponse(
         access_token=token,
         user=_to_public(user),
-        settings=settings_out(prefs),
+        settings=settings_out(db, prefs),
         verification=verification,
     )
 
@@ -163,7 +159,7 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
 
     token = create_access_token(subject=user.id)
     prefs = get_or_create_settings(db, user)
-    return TokenResponse(access_token=token, user=_to_public(user), settings=settings_out(prefs))
+    return TokenResponse(access_token=token, user=_to_public(user), settings=settings_out(db, prefs))
 
 
 @router.get("/me", response_model=SessionResponse)
@@ -234,19 +230,69 @@ def resend_code(
 def forgot_password(
     body: ForgotPasswordRequest, db: Session = Depends(get_db)
 ) -> ForgotPasswordResponse:
-    """Issue a new temp password and email it. Always 200 (no enumeration)."""
+    """Email a one-time link to set a new password. Always 200 (no enumeration).
+
+    The password itself does not change here, so knowing someone's email is
+    not enough to lock them out. At most one link a minute per account.
+    """
     user = db.query(User).filter(User.email == body.email.lower()).first()
+    # Mint and hash a token on every request, known email or not, so the two
+    # paths do the same work before they answer.
+    token = secrets.token_urlsafe(32)
+    token_hash = _hash_reset_token(token)
     if user is not None:
-        temp_pw = _make_temp_password()
-        user.hashed_password = hash_password(temp_pw)
-        db.add(user)
-        db.commit()
-        send_email(
-            to=user.email,
-            subject="Your new Buddy password",
-            body=_forgot_password_email_body(temp_pw),
+        now = now_utc()
+        latest = (
+            db.query(PasswordReset)
+            .filter(PasswordReset.user_id == user.id)
+            .order_by(PasswordReset.created_at.desc())
+            .first()
         )
+        if latest is None or now - latest.created_at >= cfg.RESET_COOLDOWN:
+            db.add(
+                PasswordReset(
+                    id=str(uuid.uuid4()),
+                    user_id=user.id,
+                    token_hash=token_hash,
+                    expires_at=now + cfg.RESET_TTL,
+                    created_at=now,
+                )
+            )
+            db.commit()
+            link = "%s/auth/reset?token=%s" % (cfg.APP_BASE_URL, token)
+            send_email(
+                to=user.email,
+                subject="Set a new buddy password",
+                body=_reset_email_body(link),
+            )
     return ForgotPasswordResponse()
+
+
+@router.post("/reset-password", response_model=OkResponse)
+def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)) -> OkResponse:
+    """Set a new password with a one-time link token.
+
+    A token works once and for 30 minutes. Using it also voids every other
+    outstanding link for the account.
+    """
+    now = now_utc()
+    row = (
+        db.query(PasswordReset)
+        .filter(PasswordReset.token_hash == _hash_reset_token(body.token))
+        .first()
+    )
+    if row is None or row.used_at is not None or row.expires_at < now:
+        raise HTTPException(status_code=400, detail=RESET_LINK_INVALID)
+    user = db.get(User, row.user_id)
+    if user is None:  # pragma: no cover - the cascade removes resets with the user
+        raise HTTPException(status_code=400, detail=RESET_LINK_INVALID)
+
+    user.hashed_password = hash_password(body.new_password)
+    db.query(PasswordReset).filter(
+        PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None)
+    ).update({PasswordReset.used_at: now}, synchronize_session=False)
+    db.commit()
+    return OkResponse()
 
 
 @router.post("/change-password", response_model=OkResponse)

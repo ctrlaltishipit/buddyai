@@ -47,6 +47,9 @@ class UserSettingsOut(BaseModel):
     consent_nlp: bool = True
     consent_voice: bool = False
     consent_crash: bool = False
+    # True once the person has answered "Want buddy to suggest feelings?".
+    # Until then nothing is analysed, whatever consent_nlp says.
+    analysis_asked: bool = False
     onboarding_step: OnboardingStep = "verify"
     onboarding_complete: bool = False
     updated_at: datetime
@@ -65,6 +68,7 @@ class SettingsPatch(BaseModel):
     consent_nlp: Optional[bool] = None
     consent_voice: Optional[bool] = None
     consent_crash: Optional[bool] = None
+    analysis_asked: Optional[bool] = None
     onboarding_step: Optional[OnboardingStep] = None
     onboarding_complete: Optional[bool] = None
 
@@ -163,7 +167,15 @@ class ForgotPasswordRequest(BaseModel):
 class ForgotPasswordResponse(BaseModel):
     """Always returns ok=True to avoid leaking which emails exist."""
     ok: bool = True
-    message: str = "If an account exists for that email, we've sent it a new password."
+    message: str = (
+        "If an account exists for that email, we've sent it a link to set a new password. "
+        "It works for 30 minutes."
+    )
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 # ---------- Journal entries ----------
@@ -222,6 +234,9 @@ class InsightsSummary(BaseModel):
     # consecutive streak this cannot be "broken", so a missed day never has to
     # be shown to the user as a failure.
     active_days_last_7: int = 0
+    # One flag per local day, oldest first and today last, so the app can draw
+    # the week with its real gaps.
+    days_last_7: List[bool] = Field(default_factory=lambda: [False] * 7)
     leaning: Optional[str] = None
     total_entries: int
     last_entry_at: Optional[datetime] = None
@@ -299,6 +314,8 @@ class ReflectorRequest(BaseModel):
     history: List[ReflectorMessage] = Field(default_factory=list, max_length=40)
     user_input: str = Field(min_length=1, max_length=4_000)
     dominant_emotion: Optional[str] = None
+    # Which companion's voice to answer in. Missing means Sage.
+    companion: Optional[CompanionId] = None
 
 
 class ReflectorResponse(BaseModel):
@@ -320,6 +337,9 @@ class CrisisResource(BaseModel):
     text_line: Optional[str] = None
     url: Optional[str] = None
     note: Optional[str] = None
+    # Lines that answer at any hour. They are listed first, because the hard
+    # moments come at night.
+    open_24x7: bool = False
 
 
 class CrisisCheckResponse(BaseModel):

@@ -31,13 +31,14 @@ def export_all(
     n = len(entries)
     note = (
         "This export contains your account details, your settings, and all %d journal "
-        "%s with their emotions, keywords and analysis. Everything Buddy stores about you."
+        "%s with the feelings you ticked, and the key words and mood scores kept when "
+        "feeling suggestions are on. Everything buddy stores about you."
         % (n, "entry" if n == 1 else "entries")
     )
     return ExportPayload(
         exported_at=aware(now_utc()),
         user=_to_public(user),
-        settings=settings_out(get_or_create_settings(db, user)),
+        settings=settings_out(db, get_or_create_settings(db, user)),
         entries=[entry_out(e) for e in entries],
         note=note,
     )

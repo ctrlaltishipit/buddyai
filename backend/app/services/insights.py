@@ -1,10 +1,18 @@
 """Insights: summary numbers and the emotion map.
 
 Everything here is computed from THIS user's rows only (every query filters
-by user_id) and every sentence is rule-based and derived from the data —
-nothing is fabricated, nothing is diagnostic.
+by user_id) and every sentence is rule-based and derived from the data.
+Nothing is fabricated, nothing is diagnostic.
 
-"Local day" = (created_at UTC + tz_offset minutes).date().
+Two rules hold everywhere in this file:
+
+* Only feelings the person ticked are counted. A suggestion they crossed out,
+  or never touched, reaches neither the map, its cards, the noticings nor
+  Home's leaning. There is no fallback to unconfirmed rows.
+* "Local day" = (created_at UTC + tz_offset minutes).date(). The summary
+  (entries today, this week, days written) uses plain calendar days. The map
+  uses the "buddy day", which ends at 5 a.m.: an entry written at 1:20 a.m. on
+  Monday is about Sunday night, so it counts toward Sunday.
 """
 from __future__ import annotations
 
@@ -32,6 +40,8 @@ POSITIVE_EMOTIONS = {"joy", "gratitude", "love", "hope", "calm", "pride", "conte
 RANGE_LABELS = {"week": "this week", "month": "this month", "all": "all time"}
 MIN_ENTRIES_FOR_NOTICINGS = 3
 NO_DATA_SUB = "Write an entry to see this."
+# The buddy day ends at 5 a.m. local time (see the module docstring).
+BUDDY_DAY_START_HOUR = 5
 
 
 # ---------- time helpers ----------
@@ -39,6 +49,11 @@ NO_DATA_SUB = "Write an entry to see this."
 def _day_start_utc(d: date, tz_offset: int) -> datetime:
     """Naive-UTC instant at which local day `d` begins."""
     return datetime.combine(d, time.min) - timedelta(minutes=tz_offset)
+
+
+def _buddy_day(lt: datetime) -> date:
+    """The day a local time counts toward on the map: midnight to 4:59 a.m. is the night before."""
+    return (lt - timedelta(hours=BUDDY_DAY_START_HOUR)).date()
 
 
 def _fmt_day(d: date) -> str:
@@ -124,18 +139,21 @@ def summary(db: Session, user_id: str, tz_offset: int) -> InsightsSummary:
         streak += 1
         cursor -= timedelta(days=1)
 
-    # Rolling window: how many of the last 7 local days have an entry.
-    active_7 = sum(1 for i in range(7) if (today - timedelta(days=i)) in days)
+    # Rolling window: which of the last 7 local days have an entry, oldest
+    # first and today last. A missed day is a gap in the list, nothing more.
+    days_7 = [(today - timedelta(days=6 - i)) in days for i in range(7)]
+    active_7 = sum(1 for written in days_7 if written)
 
     leaning: Optional[str] = None
     if entries_week:
         win_start = _day_start_utc(week_start, tz_offset)
         win_end = _day_start_utc(today + timedelta(days=1), tz_offset)
         rows = (
-            db.query(EntryEmotion.emotion, EntryEmotion.confirmed, EntryEmotion.score)
+            db.query(EntryEmotion.emotion, EntryEmotion.score)
             .join(JournalEntry, JournalEntry.id == EntryEmotion.entry_id)
             .filter(
                 EntryEmotion.user_id == user_id,
+                EntryEmotion.confirmed.is_(True),
                 JournalEntry.user_id == user_id,
                 JournalEntry.created_at >= win_start,
                 JournalEntry.created_at < win_end,
@@ -143,20 +161,17 @@ def summary(db: Session, user_id: str, tz_offset: int) -> InsightsSummary:
             .all()
         )
         confirmed: Dict[str, float] = defaultdict(float)
-        everything: Dict[str, float] = defaultdict(float)
-        for emotion, is_confirmed, score in rows:
-            everything[emotion] += score
-            if is_confirmed:
-                confirmed[emotion] += score
-        pool = confirmed or everything
-        if pool:
-            leaning = max(sorted(pool.keys()), key=lambda e: pool[e])
+        for emotion, score in rows:
+            confirmed[emotion] += score
+        if confirmed:
+            leaning = max(sorted(confirmed.keys()), key=lambda e: confirmed[e])
 
     return InsightsSummary(
         entries_this_week=entries_week,
         entries_today=entries_today,
         streak_days=streak,
         active_days_last_7=active_7,
+        days_last_7=days_7,
         leaning=leaning,
         total_entries=total,
         last_entry_at=aware(last_at),
@@ -175,9 +190,12 @@ def _month_index(first: date, d: date) -> int:
 
 
 def _build_buckets(
-    db: Session, user_id: str, range_: str, today: date
+    db: Session, user_id: str, range_: str, today: date, tz_offset: int
 ) -> Tuple[List[MapBucket], List[date], "callable"]:
-    """Return (buckets, bucket_start_dates, index_fn(local_date) -> int|None)."""
+    """Return (buckets, bucket_start_dates, index_fn(buddy_day) -> int|None).
+
+    `today` and every date passed to the index function are buddy days.
+    """
     if range_ == "week":
         starts = [today - timedelta(days=6 - i) for i in range(7)]
         buckets = [MapBucket(key=d.isoformat(), label=_fmt_day(d)) for d in starts]
@@ -207,8 +225,10 @@ def _build_buckets(
     )
     this_month = today.replace(day=1)
     if first_entry is not None:
-        first_month = first_entry.date().replace(day=1)
-        # `first_entry` is UTC; the local month can only be one earlier/later.
+        # The first entry's own buddy day decides the first month, so an entry
+        # written at 1 a.m. on the 1st still has a bucket (the month before).
+        first_local = first_entry + timedelta(minutes=tz_offset)
+        first_month = _buddy_day(first_local).replace(day=1)
         first_month = min(first_month, this_month)
     else:
         first_month = this_month
@@ -241,12 +261,16 @@ def _largest_remainder(totals: List[float]) -> List[int]:
 
 def emotion_map(db: Session, user_id: str, range_: str, tz_offset: int) -> InsightsMap:
     now = now_utc()
-    today = local_date(now, tz_offset)
-    buckets, starts, bucket_index = _build_buckets(db, user_id, range_, today)
+    # The map runs on buddy days: at 1 a.m. it still ends on the night you are in.
+    today = _buddy_day(now + timedelta(minutes=tz_offset))
+    buckets, starts, bucket_index = _build_buckets(db, user_id, range_, today, tz_offset)
     n_buckets = len(buckets)
 
+    # Query from midnight of the first day to the end of today's buddy day
+    # (5 a.m. tomorrow). Entries from the small hours of the first day belong
+    # to the night before the range, and the bucket index leaves them out.
     start_utc = _day_start_utc(starts[0], tz_offset)
-    end_utc = _day_start_utc(today + timedelta(days=1), tz_offset)
+    end_utc = _day_start_utc(today + timedelta(days=1), tz_offset) + timedelta(hours=BUDDY_DAY_START_HOUR)
 
     entries: List[JournalEntry] = (
         db.query(JournalEntry)
@@ -260,28 +284,23 @@ def emotion_map(db: Session, user_id: str, range_: str, tz_offset: int) -> Insig
         .all()
     )
 
-    # Per-entry local time + bucket index.
+    # Per-entry local time + bucket index (by buddy day).
     placed: List[Tuple[JournalEntry, datetime, int]] = []
     for e in entries:
         lt = e.created_at + timedelta(minutes=tz_offset)
-        bi = bucket_index(lt.date())
+        bi = bucket_index(_buddy_day(lt))
         if bi is None:
             continue
         placed.append((e, lt, bi))
     entry_count = len(placed)
-
-    # Which emotion rows count: confirmed if the user confirmed anything in range.
-    any_confirmed = any(em.confirmed for e, _, _ in placed for em in e.emotions)
-
-    def counted(em: EntryEmotion) -> bool:
-        return em.confirmed if any_confirmed else True
 
     totals: Dict[str, float] = defaultdict(float)
     per_bucket: Dict[str, List[float]] = defaultdict(lambda: [0.0] * n_buckets)
     peak: Dict[str, Tuple[float, datetime]] = {}
     for e, lt, bi in placed:
         for em in e.emotions:
-            if not counted(em):
+            # Only feelings the person ticked reach the map. No fallback.
+            if not em.confirmed:
                 continue
             totals[em.emotion] += em.score
             per_bucket[em.emotion][bi] += em.score
@@ -350,7 +369,9 @@ def _cards(
         most_present = MapCard(
             label="Most present",
             value=top_emotion.capitalize(),
-            sub="Peaked %s %s." % (WEEKDAYS[peak_at.weekday()], _time_band(peak_at)),
+            # The weekday is the buddy day's (1:20 a.m. Monday is Sunday night);
+            # the band still comes from the real local hour.
+            sub="Peaked %s %s." % (WEEKDAYS[_buddy_day(peak_at).weekday()], _time_band(peak_at)),
             emotion=top_emotion,
         )
     else:
@@ -386,7 +407,7 @@ def _cards(
     written = MapCard(label="Most written", value="None yet", sub=NO_DATA_SUB)
     if placed:
         if range_ in ("week", "month"):
-            counts = Counter(lt.weekday() for _, lt, _ in placed)
+            counts = Counter(_buddy_day(lt).weekday() for _, lt, _ in placed)
             wd = min(counts.keys(), key=lambda k: (-counts[k], k))
             n = counts[wd]
             name = WEEKDAYS[wd]
@@ -426,7 +447,7 @@ def _noticings(
     label = RANGE_LABELS[range_]
 
     # a) when the user writes: a weekday or time-of-day pattern
-    wd_counts = Counter(lt.weekday() for _, lt, _ in placed)
+    wd_counts = Counter(_buddy_day(lt).weekday() for _, lt, _ in placed)
     wd, wd_n = max(wd_counts.items(), key=lambda kv: (kv[1], -kv[0]))
     band_counts = Counter(_time_band(lt) for _, lt, _ in placed)
     band, band_n = max(band_counts.items(), key=lambda kv: (kv[1], kv[0]))
@@ -462,7 +483,7 @@ def _noticings(
         kw_total: Counter = Counter()
         kw_with: Counter = Counter()
         for e, _, _ in placed:
-            has = any(em.emotion == positive for em in e.emotions)
+            has = any(em.emotion == positive and em.confirmed for em in e.emotions)
             for kw in set(e.keywords):
                 kw_total[kw] += 1
                 if has:

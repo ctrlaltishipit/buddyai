@@ -6,6 +6,9 @@
  *
  * Page views are sent manually on route change: GA's automatic pageview fires
  * once on load, which would miss every navigation in a single-page app.
+ *
+ * Analytics is for the public site only. Signed-in screens, sign-in and the
+ * password-reset link are never measured: see setAnalyticsEnabled().
  */
 
 const GA_ID: string | undefined = import.meta.env.VITE_GA_MEASUREMENT_ID;
@@ -40,9 +43,22 @@ export function initAnalytics(): void {
   window.gtag("config", GA_ID, { send_page_view: false });
 }
 
+let enabled = true;
+
+/**
+ * Turn measurement off for private screens and back on for public pages.
+ * Uses Google's own opt-out switch (window["ga-disable-<id>"]), which also
+ * stops anything gtag would send by itself, such as history-change page views.
+ */
+export function setAnalyticsEnabled(on: boolean): void {
+  enabled = on;
+  if (!GA_ID || typeof window === "undefined") return;
+  (window as unknown as Record<string, unknown>)[`ga-disable-${GA_ID}`] = !on;
+}
+
 /** One page view. Call on every route change. */
 export function trackPageView(path: string): void {
-  if (!GA_ID || !window.gtag) return;
+  if (!enabled || !GA_ID || !window.gtag) return;
   window.gtag("event", "page_view", {
     page_path: path,
     page_location: window.location.href,
@@ -52,6 +68,6 @@ export function trackPageView(path: string): void {
 
 /** A named conversion, e.g. waitlist_signup. */
 export function trackEvent(name: string, params: Record<string, unknown> = {}): void {
-  if (!GA_ID || !window.gtag) return;
+  if (!enabled || !GA_ID || !window.gtag) return;
   window.gtag("event", name, params);
 }

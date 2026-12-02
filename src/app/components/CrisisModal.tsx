@@ -65,8 +65,8 @@ export function CrisisModal() {
         </div>
 
         <p className="mt-4 text-[15px] leading-relaxed" style={{ color: "#3D3730" }}>
-          What you wrote sounds really hard. buddy isn't a therapist or an emergency service, but these people are
-          trained for exactly this moment, and they'll pick up.
+          What you wrote sounds really hard. The people on these lines are trained for exactly this moment. Lines
+          marked Open 24x7 are open right now.
         </p>
 
         <ul className="mt-5 flex flex-col gap-2.5 list-none p-0 m-0">
@@ -76,7 +76,17 @@ export function CrisisModal() {
               className="rounded-[16px] p-4"
               style={{ background: "#FAF7F1", border: "1px solid #ECE6DC" }}
             >
-              <div className="font-semibold text-[15px]">{r.label}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[15px]">{r.label}</span>
+                {r.open_24x7 && (
+                  <span
+                    className="text-[11px] font-bold"
+                    style={{ padding: "2px 8px", borderRadius: 999, background: "#F3E3E3", color: "#8E3F3F" }}
+                  >
+                    Open 24x7
+                  </span>
+                )}
+              </div>
               {r.note && (
                 <div className="text-[12.5px] mt-0.5" style={{ color: "#6B645A" }}>
                   {r.note}

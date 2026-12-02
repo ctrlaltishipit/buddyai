@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import random
 import re
-from typing import Literal
+from typing import Literal, Optional, Sequence
 
-from . import crisis
+from . import crisis, nlp
 
 
 Turn = Literal["validate", "mirror", "ask", "crisis"]
@@ -71,10 +71,8 @@ _NEGATIVE_WORDS = re.compile(
 )
 
 
-def _is_positive(text: str, dominant_emotion: str | None) -> bool:
-    """Simple valence check: positive words present, no negative or hedging words."""
-    if dominant_emotion in ("joy", "gratitude", "calm", "pride", "relief", "love", "hope"):
-        return not _NEGATIVE_WORDS.search(text)
+def _is_positive(text: str) -> bool:
+    """Simple valence check on this message only: positive words, no negative or hedging ones."""
     return bool(_POSITIVE_WORDS.search(text)) and not _NEGATIVE_WORDS.search(text)
 
 
@@ -83,6 +81,10 @@ _MIRROR_TEMPLATES = [
     "I'm hearing {feeling} in what you wrote, especially when you mention {fragment}",
     "There's {feeling} threaded through this. {fragment}",
 ]
+
+# The mirror when no feeling word was read in the message. It reflects the
+# person's own words back and never guesses a feeling for them.
+_MIRROR_NO_FEELING_TEMPLATE = "I'm hearing a lot in this, especially when you mention {fragment}"
 
 _ASK_TEMPLATES = [
     "When you notice this feeling, where do you feel it in your body?",
@@ -100,15 +102,103 @@ _GREETING_TEMPLATES = [
 ]
 
 
-def _pick_feeling(dominant_emotion: str | None, text: str) -> str:
-    if dominant_emotion:
-        return dominant_emotion
-    # Light fallback: look for an emotion word in text.
-    lower = text.lower()
-    for word in ("anxious", "sad", "frustrated", "tired", "grateful", "lonely", "angry", "scared"):
-        if word in lower:
-            return word
-    return "something"
+# ---------- Companion voices ----------
+#
+# Each companion listens the same way (validate, mirror, ask; never advise,
+# never diagnose) and speaks in its own register. The pools above are Sage's:
+# calm, slow, deep questions. The mirror is shared, since it only gives the
+# person's own words back. Every line passes the same banned-pattern check.
+
+_SOL_VALIDATE = [
+    "Thank you for putting this down. It takes something to say it, even here.",
+    "That sounds hard, and you're still here talking about it. That counts for something.",
+    "I'm glad you brought this here. It sounds like it's been sitting with you.",
+    "That's a lot to hold, and it makes sense that it feels this big.",
+]
+_SOL_VALIDATE_POSITIVE = [
+    "Oh, that's lovely to hear. What was the best bit?",
+    "That sounds really good. Let it land for a second.",
+    "I love hearing that. What do you think made the difference today?",
+    "That's worth celebrating, even quietly. How does it feel to say it out loud?",
+]
+_SOL_ASK = [
+    "What's one thing that helped, even a little, today?",
+    "What would you say to a friend who told you this?",
+    "What did you handle today that you're not giving yourself credit for?",
+    "When did you last feel a bit lighter than this? What was around you then?",
+    "What would feel kind to yourself right now?",
+    "Who or what made today even slightly easier?",
+]
+_SOL_GREETING = [
+    "Hi, I'm really glad you're here. What's on your mind?",
+    "Hey you. However today went, you can bring it here.",
+    "Hi. I'm listening, whenever you're ready.",
+]
+
+_EMBER_VALIDATE = [
+    "That's real, and it's okay to say it plainly. It's out now.",
+    "That sounds hard. You named it, and naming it is a start.",
+    "That's a lot. You've been carrying it, and you're still going.",
+    "Okay. That matters, and it's allowed to take up space.",
+]
+_EMBER_VALIDATE_POSITIVE = [
+    "That's a win. Say it again: what went right?",
+    "Good. Hold on to that. What part of it was you?",
+    "That's real progress, however small it looks. What made it happen?",
+    "Nice. What would it take to have a little more of that?",
+]
+_EMBER_ASK = [
+    "What's one small thing you want to be true by tomorrow night?",
+    "What's the part of this that's actually in your hands?",
+    "If you weren't holding back, what would you say about this?",
+    "What do you want here, underneath it all?",
+    "What's one thing you've already got going for you in this?",
+    "What would the bravest small version of tomorrow look like?",
+]
+_EMBER_GREETING = [
+    "Hey. I'm here. What's going on?",
+    "Hi. Say it straight, I'm listening.",
+    "Hey. Whatever it is, let's hear it.",
+]
+
+COMPANIONS = ("sage", "sol", "ember")
+
+_VOICES = {
+    "sage": {
+        "validate": _VALIDATE_TEMPLATES,
+        "validate_positive": _VALIDATE_POSITIVE_TEMPLATES,
+        "ask": _ASK_TEMPLATES,
+        "greeting": _GREETING_TEMPLATES,
+    },
+    "sol": {
+        "validate": _SOL_VALIDATE,
+        "validate_positive": _SOL_VALIDATE_POSITIVE,
+        "ask": _SOL_ASK,
+        "greeting": _SOL_GREETING,
+    },
+    "ember": {
+        "validate": _EMBER_VALIDATE,
+        "validate_positive": _EMBER_VALIDATE_POSITIVE,
+        "ask": _EMBER_ASK,
+        "greeting": _EMBER_GREETING,
+    },
+}
+
+
+def _voice(companion: Optional[str]) -> dict:
+    """The pools for this companion; Sage when it is missing or unknown."""
+    return _VOICES.get((companion or "sage").lower(), _VOICES["sage"])
+
+
+def _pick_feeling(text: str) -> Optional[str]:
+    """The feeling read in THIS message, or None.
+
+    The mirror reflects what the person just said. It never borrows the week's
+    leaning: "I keep replaying a meeting from Friday" must not come back as joy
+    because the week happened to lean that way.
+    """
+    emotions = nlp.analyze(text)["emotions"]
+    return str(emotions[0]["emotion"]) if emotions else None
 
 
 def _short_fragment(text: str) -> str:
@@ -130,6 +220,41 @@ def _choose_turn(history_len: int) -> Turn:
     return rotation[history_len % len(rotation)]
 
 
+# How far back "no repeats" looks: the last six Reflector messages of the chat.
+NO_REPEAT_WINDOW = 6
+
+
+def _template_matcher(template: str) -> "re.Pattern[str]":
+    """A pattern that matches any reply rendered from `template`."""
+    parts = re.split(r"(\{feeling\}|\{fragment\})", template)
+    return re.compile("".join(".+?" if p in ("{feeling}", "{fragment}") else re.escape(p) for p in parts), re.S)
+
+
+def _fresh(pool: Sequence[str], recent: Sequence[str]) -> list:
+    """Templates in `pool` that no recent Reflector message was rendered from."""
+    out = []
+    for template in pool:
+        matcher = _template_matcher(template)
+        if not any(matcher.fullmatch(text.strip()) for text in recent):
+            out.append(template)
+    return out
+
+
+def _choose(pool: Sequence[str], recent: Sequence[str]) -> str:
+    """Pick a template the person has not just heard; any of them if all were used."""
+    return random.choice(_fresh(pool, recent) or list(pool))
+
+
+def _recent_reflector_texts(history: Optional[Sequence[object]]) -> list:
+    texts = []
+    for message in history or []:
+        role = getattr(message, "role", None) or (message.get("role") if isinstance(message, dict) else None)
+        text = getattr(message, "text", None) or (message.get("text") if isinstance(message, dict) else None)
+        if role == "reflector" and text:
+            texts.append(str(text))
+    return texts[-NO_REPEAT_WINDOW:]
+
+
 def _strip_violations(text: str) -> str:
     """If a template somehow includes a banned pattern, replace with a safe fallback."""
     if _violates(text):
@@ -137,7 +262,20 @@ def _strip_violations(text: str) -> str:
     return text
 
 
-def generate(history_len: int, user_input: str, dominant_emotion: str | None) -> dict:
+def generate(
+    history_len: int,
+    user_input: str,
+    dominant_emotion: str | None = None,
+    history: Optional[Sequence[object]] = None,
+    companion: Optional[str] = None,
+) -> dict:
+    """One Reflector turn.
+
+    `dominant_emotion` is accepted for older clients and ignored: every reply
+    reads only the message in front of it. `history` is used for one thing, to
+    avoid repeating a line from the last six Reflector messages. `companion`
+    picks the voice (sage, sol or ember); the rules are the same for all three.
+    """
     # 1. Crisis takes priority over anything else.
     flagged, _ = crisis.detect(user_input)
     if flagged:
@@ -151,26 +289,32 @@ def generate(history_len: int, user_input: str, dominant_emotion: str | None) ->
             "redirect_to_crisis": True,
         }
 
+    recent = _recent_reflector_texts(history)
+    voice = _voice(companion)
+
     # 2. First turn → warm greeting.
     if history_len == 0 and len(user_input.strip()) < 12:
         return {
             "turn": "validate",
-            "text": _strip_violations(random.choice(_GREETING_TEMPLATES)),
+            "text": _strip_violations(_choose(voice["greeting"], recent)),
             "redirect_to_crisis": False,
         }
 
     turn = _choose_turn(history_len)
-    feeling = _pick_feeling(dominant_emotion, user_input)
     fragment = _short_fragment(user_input)
 
     if turn == "validate":
-        pool = _VALIDATE_POSITIVE_TEMPLATES if _is_positive(user_input, dominant_emotion) else _VALIDATE_TEMPLATES
-        text = random.choice(pool)
+        pool = voice["validate_positive"] if _is_positive(user_input) else voice["validate"]
+        text = _choose(pool, recent)
     elif turn == "mirror":
-        template = random.choice(_MIRROR_TEMPLATES)
-        text = template.format(feeling=feeling, fragment=f'"{fragment}"' if fragment else "what you shared.")
+        feeling = _pick_feeling(user_input)
+        quoted = f'"{fragment}"' if fragment else "what you shared."
+        if feeling is None:
+            text = _MIRROR_NO_FEELING_TEMPLATE.format(fragment=quoted)
+        else:
+            text = _choose(_MIRROR_TEMPLATES, recent).format(feeling=feeling, fragment=quoted)
     else:  # ask
-        text = random.choice(_ASK_TEMPLATES)
+        text = _choose(voice["ask"], recent)
 
     return {
         "turn": turn,

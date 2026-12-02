@@ -1,7 +1,8 @@
 /**
  * Product vocabulary shared across screens: companions, topics, journal
- * templates, day labels, greetings. Copy comes straight from the design
- * reference (web/design/buddy-redesign.reference.html).
+ * templates, day labels, greetings. Layout comes from the design reference
+ * (design/buddy-redesign.reference.html); the words must only promise what
+ * the app does today.
  */
 import type { CompanionId, OnboardingStep, TemplateId } from "./types";
 
@@ -38,6 +39,19 @@ export const COMPANIONS: Companion[] = [
   },
 ];
 
+/**
+ * The companion picked on the landing page, carried to sign-up as `?buddy=sol`.
+ * Returns null when the query has no valid companion.
+ */
+export function companionFromSearch(search: string): CompanionId | null {
+  try {
+    const id = new URLSearchParams(search).get("buddy");
+    return COMPANIONS.some((c) => c.id === id) ? (id as CompanionId) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function companionById(id: CompanionId | string | null | undefined): Companion {
   return COMPANIONS.find((c) => c.id === id) ?? COMPANIONS[0];
 }
@@ -70,7 +84,9 @@ export const TEMPLATES: JournalTemplate[] = [
   },
   {
     id: "cbt",
-    label: "CBT log",
+    // The id stays "cbt" because saved entries carry it. The label does not
+    // name a therapy: buddy makes no clinical claims.
+    label: "Thought log",
     prompt: "Situation → thought → feeling → evidence",
     placeholder: "What happened? What did you tell yourself? What does the evidence look like?",
   },
@@ -110,15 +126,24 @@ export const SIGNUP_STEPS: Array<"create" | OnboardingStep> = [
 /** Panel copy for the right-hand blob panel of the signup wizard. */
 export function signupPanelCopy(step: "create" | OnboardingStep, companionName: string, trait: string) {
   const map: Record<"create" | OnboardingStep, [string, string]> = {
-    create: ["Your space, sealed.", "Your entries are private to your account before anything else happens."],
+    create: ["Private to your account.", "No one else will read what you write here."],
     verify: ["Just making sure it's you.", "One code, once. buddy never emails you without a reason."],
     name: ["buddy greets you by name.", "Every session starts like a conversation, not a form."],
-    companion: [`${companionName}: ${trait.toLowerCase()}.`, "Your companion shapes the tone of every reflection."],
-    goals: ["Prompts tuned to your life.", "buddy uses your picks to ask better questions."],
-    reminder: ["A nudge, never a nag.", "One gentle check-in a day, on the days you choose."],
-    done: [`Say hi to ${companionName}.`, "Your space is ready. Everything in it is yours alone."],
+    companion: [`${companionName}: ${trait.toLowerCase()}.`, "Pick the one you'd like to talk to. All three listen first."],
+    goals: ["What brings you here?", "Your picks help us decide which prompts to build next."],
+    reminder: ["Reminders are coming soon.", "Pick a time now if you like. Nothing is sent yet."],
+    done: [`Say hi to ${companionName}.`, "Your space is ready. It's private to your account."],
   };
   return map[step];
+}
+
+/**
+ * The hard hours: 9 p.m. to 5 a.m., when a feeling arrives and nobody's up.
+ * A few lines of copy change in this window (Home, Reflector).
+ */
+export function isLateHours(date = new Date()): boolean {
+  const h = date.getHours();
+  return h >= 21 || h < 5;
 }
 
 /** "MORNING" / "AFTERNOON" / … for the Home eyebrow. */

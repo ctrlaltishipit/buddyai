@@ -218,7 +218,18 @@ export function EmotionChart({ data, className }: EmotionChartProps) {
           fontFamily={FONT}
           fill={LABEL_COLOR}
         >
-          {noEntries ? "Your map starts with your first entry." : "Confirm a feeling on an entry and it shows up here."}
+          {noEntries ? (
+            <>
+              <tspan x={(PLOT_LEFT + PLOT_RIGHT) / 2} dy={-10}>
+                One night on its own always looks small. After a few entries,
+              </tspan>
+              <tspan x={(PLOT_LEFT + PLOT_RIGHT) / 2} dy={20}>
+                you'll start to see whether it was one bad night or a bad month.
+              </tspan>
+            </>
+          ) : (
+            "Tick a feeling on an entry and it shows up here."
+          )}
         </text>
       )}
 

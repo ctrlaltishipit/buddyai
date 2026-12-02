@@ -8,15 +8,17 @@
  * Send flow for a message `t`:
  *   1. POST /crisis-check → if flagged: open the global crisis modal, append the
  *      safety message, and STOP (the Reflector is never called).
- *   2. POST /reflector with the prior history + a one-time "leaning" from
- *      /insights/summary (failure ignored). If the reply asks for a crisis
- *      redirect, fetch resources via /crisis-check and open the modal.
+ *   2. POST /reflector with the prior history (used only so replies do not
+ *      repeat). The week's leaning is not sent: the mirror reads the message
+ *      in front of it. If the reply asks for a crisis redirect, fetch
+ *      resources via /crisis-check and open the modal.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
-import { crisisApi, errorMessage, insightsApi, reflectorApi } from "../lib/api";
-import { companionById } from "../lib/constants";
+import { CareLine } from "../components/CareLine";
+import { crisisApi, errorMessage, reflectorApi } from "../lib/api";
+import { companionById, isLateHours } from "../lib/constants";
 import { useStore } from "../lib/store";
 import type { ReflectorMessage } from "../lib/types";
 
@@ -61,21 +63,10 @@ export function Reflector() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const leaningRef = useRef<string | null>(null);
   const aliveRef = useRef(true);
 
-  // One-time "leaning" (dominant emotion this week) to color the Reflector's
-  // tone. Purely additive — any failure is ignored and leaning stays null.
   useEffect(() => {
     aliveRef.current = true;
-    insightsApi
-      .summary()
-      .then((s) => {
-        if (aliveRef.current) leaningRef.current = s.leaning ?? null;
-      })
-      .catch(() => {
-        /* ignored by design */
-      });
     return () => {
       aliveRef.current = false;
     };
@@ -112,7 +103,7 @@ export function Reflector() {
         }
 
         // (2) The reflection itself.
-        const reply = await reflectorApi.turn(history, t, leaningRef.current);
+        const reply = await reflectorApi.turn(history, t, companion.id);
         append({ role: "reflector", text: reply.text, ts: nowIso() });
 
         if (reply.redirect_to_crisis) {
@@ -129,7 +120,7 @@ export function Reflector() {
         if (aliveRef.current) setWaiting(false);
       }
     },
-    [messages, waiting, region, openCrisis, showToast, append],
+    [messages, waiting, region, companion.id, openCrisis, showToast, append],
   );
 
   // Enter sends via the form's implicit submission (a single text input + a
@@ -165,7 +156,9 @@ export function Reflector() {
         {chatEmpty && (
           <>
             <p className="m-0 mt-2 mb-1 text-[16.5px] leading-[1.6] italic text-app-sub">
-              Whatever's present for you today, it's okay to bring it.
+              {isLateHours()
+                ? "Whatever's going round your head tonight, you can say it here. It doesn't have to be big."
+                : "Whatever's present for you today, it's okay to bring it."}
             </p>
             <div className="flex flex-wrap gap-2">
               {STARTERS.map((text) => (
@@ -297,10 +290,13 @@ export function Reflector() {
       </form>
 
       {/* Footer */}
-      <p className="m-0 mt-3 shrink-0 text-center text-[11px] text-app-faint">
-        The Reflector is not a therapist. If you're in crisis, please reach out to a hotline. This conversation stays
-        in your browser and isn't saved.
-      </p>
+      <div className="mt-3 shrink-0 text-center">
+        <p className="m-0 text-[11.5px] leading-[1.55] text-app-sub">
+          The Reflector is not a therapist, and buddy is not a substitute for professional care. Each message goes to
+          buddy's server only to check it and write a reply. This conversation is never saved.
+        </p>
+        <CareLine region={region} className="text-[11.5px]" />
+      </div>
     </div>
   );
 }

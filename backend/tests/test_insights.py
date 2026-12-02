@@ -14,7 +14,13 @@ def _set_created(db, entry_id, when_local):
 
 
 def _today_local():
+    """Calendar day in IST: what the summary (today, this week, days written) runs on."""
     return (datetime.utcnow() + timedelta(minutes=TZ)).date()
+
+
+def _map_today():
+    """Buddy day in IST: what the map runs on. It ends at 5 a.m., not midnight."""
+    return (datetime.utcnow() + timedelta(minutes=TZ) - timedelta(hours=5)).date()
 
 
 def _make(acct, db, text, when_local, emotions=None):
@@ -31,7 +37,7 @@ def test_empty_summary_and_map(client):
     s = acct.get("/insights/summary?tz_offset=%d" % TZ).json()
     assert s == {
         "entries_this_week": 0, "entries_today": 0, "streak_days": 0,
-        "active_days_last_7": 0,
+        "active_days_last_7": 0, "days_last_7": [False] * 7,
         "leaning": None, "total_entries": 0, "last_entry_at": None,
     }
     for rng, n in (("week", 7), ("month", 5), ("all", 4)):
@@ -93,7 +99,7 @@ def test_streak_respects_timezone(client, db):
 
 def test_map_week_buckets_series_mix_cards(client, db):
     acct = make_account(client)
-    today = _today_local()
+    today = _map_today()
     evening = datetime.combine(today, datetime.min.time()).replace(hour=19)
     conf = lambda emo, score: [{"emotion": emo, "score": score, "confirmed": True, "source": "user"}]
 
@@ -146,12 +152,34 @@ def test_map_week_buckets_series_mix_cards(client, db):
     assert written["sub"].endswith("are when the words come.")
 
 
-def test_map_unconfirmed_fallback_and_larger_y_max(client, db):
+def test_unconfirmed_feelings_never_count(client, db):
+    """Only ticked feelings reach the map, its cards and Home's leaning. No fallback."""
     acct = make_account(client)
-    today = _today_local()
+    today = _map_today()
     noon = datetime.combine(today, datetime.min.time()).replace(hour=12)
+    crossed = [{"emotion": "joy", "score": 0.8, "confirmed": False, "source": "ai"}]
     for _ in range(3):
-        _make(acct, db, "so so happy and happy", noon)  # ai joy ~0.8 unconfirmed
+        _make(acct, db, "so so happy and happy", noon, crossed)  # suggested, crossed out
+    _make(acct, db, "happy again", noon)  # nothing sent at all
+
+    m = acct.get("/insights/map?range=week&tz_offset=%d" % TZ).json()
+    assert m["entry_count"] == 4
+    assert m["series"] == [] and m["mix"] == []
+    assert m["y_max"] == 1.0
+    cards = {c["label"]: c for c in m["cards"]}
+    assert cards["Most present"]["value"] == "None yet"
+    assert cards["Biggest shift"]["value"] == "None yet"
+    assert not any("joy" in n for n in m["noticings"])
+    assert acct.get("/insights/summary?tz_offset=%d" % TZ).json()["leaning"] is None
+
+
+def test_map_y_max_grows_with_confirmed_feelings(client, db):
+    acct = make_account(client)
+    today = _map_today()
+    noon = datetime.combine(today, datetime.min.time()).replace(hour=12)
+    ticked = [{"emotion": "joy", "score": 0.8, "confirmed": True, "source": "ai"}]
+    for _ in range(3):
+        _make(acct, db, "a good day", noon, ticked)
     m = acct.get("/insights/map?range=week&tz_offset=%d" % TZ).json()
     assert [s["emotion"] for s in m["series"]] == ["joy"]
     assert m["series"][0]["total"] > 2.0
@@ -159,10 +187,48 @@ def test_map_unconfirmed_fallback_and_larger_y_max(client, db):
     assert m["mix"] == [{"emotion": "joy", "pct": 100}]
 
 
+def test_small_hours_count_toward_the_night_before(client, db):
+    """1:20 a.m. on Monday is about Sunday night, so the map says Sunday."""
+    acct = make_account(client)
+    today = _map_today()
+    monday = today - timedelta(days=today.weekday())  # the Monday on or before today
+    at = datetime.combine(monday, datetime.min.time()).replace(hour=1, minute=20)
+    anx = [{"emotion": "anxiety", "score": 0.9, "confirmed": True, "source": "user"}]
+    _make(acct, db, "could not sleep", at, anx)
+
+    m = acct.get("/insights/map?range=month&tz_offset=%d" % TZ).json()
+    assert m["entry_count"] == 1
+    cards = {c["label"]: c for c in m["cards"]}
+    assert cards["Most present"]["value"] == "Anxiety"
+    assert cards["Most present"]["sub"] == "Peaked Sunday night."
+    assert cards["Most written"]["value"] == "Sundays"
+
+    # All time: the entry lands in the month its night belongs to.
+    ma = acct.get("/insights/map?range=all&tz_offset=%d" % TZ).json()
+    assert ma["entry_count"] == 1
+    sunday = monday - timedelta(days=1)
+    keys = [b["key"] for b in ma["buckets"]]
+    idx = keys.index(sunday.replace(day=1).isoformat())
+    assert ma["series"][0]["values"][idx] == 0.9
+
+
+def test_first_entry_at_1am_on_the_first_still_has_a_bucket(client, db):
+    """An all-time map whose only entry is from the small hours of the 1st is not empty."""
+    acct = make_account(client)
+    today = _map_today()
+    first_of_month = today.replace(day=1)
+    at = datetime.combine(first_of_month, datetime.min.time()).replace(hour=1)
+    anx = [{"emotion": "anxiety", "score": 0.7, "confirmed": True, "source": "user"}]
+    _make(acct, db, "new month, same thought", at, anx)
+    ma = acct.get("/insights/map?range=all&tz_offset=%d" % TZ).json()
+    assert ma["entry_count"] == 1
+    assert [s["emotion"] for s in ma["series"]] == ["anxiety"]
+
+
 def test_single_entry_does_not_claim_a_shift(client, db):
     """One entry in the second half of the week is a start, not a trend."""
     acct = make_account(client)
-    today = _today_local()
+    today = _map_today()
     evening = datetime.combine(today, datetime.min.time()).replace(hour=19)
     conf = [{"emotion": "anxiety", "score": 0.8, "confirmed": True, "source": "user"}]
     _make(acct, db, "only one", evening, conf)
@@ -190,6 +256,8 @@ def test_rolling_window_survives_a_missed_day(client, db):
     s = acct.get("/insights/summary?tz_offset=%d" % TZ).json()
     assert s["streak_days"] == 2, "consecutive run is today plus yesterday"
     assert s["active_days_last_7"] == 4, "all four days still count in the window"
+    # Oldest first, today last: the gap two days ago is a gap, and nothing more.
+    assert s["days_last_7"] == [False, False, True, True, False, True, True]
 
 
 def test_rolling_window_ignores_days_older_than_seven(client, db):

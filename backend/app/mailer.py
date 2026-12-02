@@ -9,7 +9,7 @@ Env vars (all optional):
   BUDDY_SMTP_PORT       e.g. 587 (default 587)
   BUDDY_SMTP_USER       login username
   BUDDY_SMTP_PASSWORD   login password / app password
-  BUDDY_SMTP_FROM       From: header (default "Buddy <noreply@buddy.local>")
+  BUDDY_SMTP_FROM       From: header (default "buddy <noreply@buddy.local>")
   BUDDY_SMTP_TLS        "1" to use STARTTLS (default), "0" to disable
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ log = logging.getLogger("buddy.mailer")
 
 def send_email(to: str, subject: str, body: str) -> None:
     host = os.getenv("BUDDY_SMTP_HOST")
-    sender = os.getenv("BUDDY_SMTP_FROM", "Buddy <noreply@buddy.local>")
+    sender = os.getenv("BUDDY_SMTP_FROM", "buddy <noreply@buddy.local>")
 
     if not host:
         # Dev fallback: log it. NEVER do this with real email content in prod.
@@ -58,4 +58,4 @@ def send_email(to: str, subject: str, body: str) -> None:
             smtp.send_message(msg)
     except Exception:
         log.exception("[mailer] Failed to send email to %s", to)
-        # Don't re-raise — the caller has already updated the password.
+        # Don't re-raise: a failed send must not turn into a 500 for the caller.

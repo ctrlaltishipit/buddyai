@@ -8,20 +8,34 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="buddy" />
-    <meta name="description" content="buddy.ai is a companion and a journal in one. Vent, think out loud, or write the day down. buddy listens, helps you make sense of it, and keeps every word private to you." />
+    <meta name="description" content="A private AI companion and journal. Pick your buddy, Sage, Sol or Ember, talk it through day or night, and track your mood on an emotion map. Free early access." />
 
     <!-- Search: per-route title/description/canonical/robots are updated by src/app/lib/seo.ts on navigation. -->
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://www.buddyai.co.in/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="buddy.ai" />
-    <meta property="og:title" content="buddy.ai · Someone to talk to, day or night" />
-    <meta property="og:description" content="buddy.ai is a companion and a journal in one. Vent, think out loud, or write the day down. buddy listens, helps you make sense of it, and keeps every word private to you." />
+    <meta property="og:title" content="buddy.ai · Private AI companion and journal, day or night" />
+    <meta property="og:description" content="A private AI companion and journal. Pick your buddy, Sage, Sol or Ember, talk it through day or night, and track your mood on an emotion map. Free early access." />
     <meta property="og:url" content="https://www.buddyai.co.in/" />
     <meta property="og:image" content="https://www.buddyai.co.in/buddy-email-logo.png" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="buddy.ai · Someone to talk to, day or night" />
-    <meta name="twitter:description" content="buddy.ai is a companion and a journal in one. Vent, think out loud, or write the day down. buddy listens, helps you make sense of it, and keeps every word private to you." />
+    <meta name="twitter:title" content="buddy.ai · Private AI companion and journal, day or night" />
+    <meta name="twitter:description" content="A private AI companion and journal. Pick your buddy, Sage, Sol or Ember, talk it through day or night, and track your mood on an emotion map. Free early access." />
+
+    <!-- Structured data: what buddy.ai is, for search results. Keep in step with src/app/lib/seo.ts. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "buddy.ai",
+        "url": "https://www.buddyai.co.in/",
+        "description": "A private AI companion and journal. Pick your buddy, Sage, Sol or Ember, talk it through day or night, and track your mood on an emotion map. Free early access.",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Web",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+      }
+    </script>
 
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- iOS ignores SVG touch icons and older Safari ignores SVG favicons, so both get a bitmap of the same icon. -->
@@ -37,7 +51,7 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
     />
 
-    <title>buddy.ai · Someone to talk to, day or night</title>
+    <title>buddy.ai · Private AI companion and journal, day or night</title>
     <style>
       /* Paint the dark ground before CSS loads so there's no white flash. */
       html, body { height: 100%; margin: 0; background: #0A0908; }

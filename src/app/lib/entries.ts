@@ -6,14 +6,14 @@ import { moodColor } from "./mood-colors";
 import type { EmotionScore, JournalEntry } from "./types";
 
 /**
- * Confirmed emotions, falling back to every emotion when none are confirmed
- * (same rule the backend uses for insights). De-duped by name, entry order kept.
+ * The feelings the person ticked, and only those (the same rule the backend
+ * uses for the map). An entry with nothing ticked shows no feelings at all.
+ * De-duped by name, entry order kept.
  */
 export function visibleEmotions(entry: JournalEntry): EmotionScore[] {
-  const confirmed = entry.emotions.filter((e) => e.confirmed);
-  const list = confirmed.length ? confirmed : entry.emotions;
   const seen = new Set<string>();
-  return list.filter((e) => {
+  return entry.emotions.filter((e) => {
+    if (!e.confirmed) return false;
     const key = e.emotion.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);

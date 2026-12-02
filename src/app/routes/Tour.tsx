@@ -1,5 +1,5 @@
 /**
- * Tour — "Inside the app".
+ * Tour: "Inside the app".
  *
  * Real screenshots of the built product, one section per area of the app, so
  * someone deciding whether to sign up can see exactly what they're joining.
@@ -9,8 +9,8 @@ import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { BookOpen, House, MessageCircle, Settings as Cog, Waves, type LucideIcon } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
-import { Logo } from "../components/Logo";
 import { SiteFooter } from "../components/SiteFooter";
+import { SiteNav } from "../components/SiteNav";
 import { useReveal } from "../lib/useReveal";
 
 const MINT = "#FFD23F";
@@ -40,10 +40,10 @@ const SECTIONS: Section[] = [
     points: [
       "A read on the week that names a leaning, not a verdict",
       "A one-tap check-in, so a hard day still reaches your map",
-      "How many of the last seven days you showed up, never a chain to break",
+      "How many of the last seven days you wrote, counted over a rolling week",
     ],
     shot: "/shots/home.png",
-    alt: "The buddy home screen showing a weekly leaning, a six day streak and recent entries",
+    alt: "The buddy home screen showing a weekly leaning, seven days of check-ins and recent entries",
   },
   {
     id: "journal",
@@ -66,11 +66,11 @@ const SECTIONS: Section[] = [
     Icon: MessageCircle,
     color: LILAC,
     title: "Someone who listens and asks.",
-    body: "For the times writing alone isn't enough. The Reflector hears what you said and asks the question underneath it. It never diagnoses, and it never tells you what to do.",
+    body: "For the times writing alone isn't enough. The Reflector listens and asks. It never diagnoses, and it never tells you what to do.",
     points: [
       "Starters for when you don't know how to begin",
       "Questions that open things up instead of closing them down",
-      "The conversation stays in your browser and is never saved",
+      "Each message goes to buddy's server only to check it and write a reply. The conversation is never saved.",
     ],
     shot: "/shots/reflector.png",
     alt: "A conversation with the Reflector, which replies with a question rather than advice",
@@ -81,26 +81,27 @@ const SECTIONS: Section[] = [
     Icon: Waves,
     color: MINT,
     title: "A record of how you actually felt.",
-    body: "Every feeling you confirm on an entry becomes a thread. Over a few weeks the threads make a shape, and the shape shows you things you would not have noticed on your own.",
+    body: "The feelings you confirm become threads, your five strongest at a time. Over a few weeks the threads make a shape, and the shape shows you things you would not have noticed on your own.",
     points: [
       "Each emotion drawn over a week, a month, or all of it",
       "Which feeling was most present, and what shifted",
       "Quiet noticings you are free to take or leave",
     ],
     shot: "/shots/map.png",
-    alt: "The emotion map showing hope, gratitude and joy plotted across a week",
+    alt: "The emotion map showing gratitude, anxiety, tiredness and joy across a week",
   },
+  // vp7 'Something clear to say.' goes here once the 'My weeks, in a few lines' card ships in the app. Do not add it before.
   {
     id: "settings",
     eyebrow: "YOUR CONTROL",
     Icon: Cog,
     color: IRIS,
     title: "Everything is yours to take back.",
-    body: "Your entries belong to your account and nobody else can open them. Change your buddy, change how it speaks, or take it all and leave, whenever you want.",
+    body: "Your entries are private to your account. No one else will read them. Change your buddy, or take it all and leave, whenever you want.",
     points: [
-      "Swap your companion or its tone at any time",
-      "One reminder a day, on the days you pick, or none at all",
-      "Export everything or delete everything in one click",
+      "Swap your companion any time",
+      "Export everything as a file",
+      "Delete your account and everything in it",
     ],
     shot: "/shots/settings.png",
     alt: "The buddy settings screen showing companion, reminders, privacy and account controls",
@@ -109,10 +110,6 @@ const SECTIONS: Section[] = [
 
 const TOUR_CSS = `
 .tr { overflow-x: clip; }
-.tr-nav { max-width: 1180px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.tr-links { display: flex; align-items: center; gap: 26px; font-size: 14px; }
-.tr-links a { color: #B9B1A3; text-decoration: none; transition: color .15s ease; min-height: 44px; display: inline-flex; align-items: center; }
-.tr-links a:hover { color: #F7F3EA; }
 .tr-anchor { scroll-margin-top: 84px; }
 
 /* Every section owns a screen. Generous vertical rhythm is what makes a scroll
@@ -170,7 +167,6 @@ const TOUR_CSS = `
   background: rgba(255,255,255,.016);
 }
 .tr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
-.tr-ritual h3 { font-size: 19px; margin: 0 0 9px; }
 .tr-table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(255,255,255,.08); }
 .tr-table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 14px; }
 .tr-table th, .tr-table td { text-align: left; padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
@@ -221,8 +217,6 @@ const TOUR_CSS = `
   .tr-limits { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .tr-links { display: none; }
-  .tr-nav { padding: 12px 18px; gap: 12px; }
   .tr-card, .tr-card.flip, .tr-band { padding: 26px 20px; border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -287,28 +281,7 @@ export function Tour() {
     <div className="surface-dark tr">
       <style>{TOUR_CSS}</style>
 
-      <header
-        className="sticky top-0 z-50"
-        style={{
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          background: "rgba(10,9,8,.65)",
-          borderBottom: "1px solid rgba(255,255,255,.07)",
-        }}
-      >
-        <nav className="tr-nav" aria-label="Primary">
-          <Logo tone="dark" to="/" />
-          <div className="tr-links">
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-            <Link to="/#why">Why buddy</Link>
-            <Link to="/#privacy">Privacy</Link>
-          </div>
-          <Link to="/signup" className="btn btn-grad btn-sm">
-            Get early access
-          </Link>
-        </nav>
-      </header>
+      <SiteNav />
 
       <main>
         {/* Intro */}
@@ -327,9 +300,9 @@ export function Tour() {
               This is what you're <span className="text-gradient">signing up for</span>.
             </h1>
             <p className="text-fog" style={{ margin: "0 auto 30px", maxWidth: 600, fontSize: 17, lineHeight: 1.6 }}>
-              buddy is a phone app. Every screen below is the real thing, captured from the running
-              build rather than mocked up. We are opening access in waves, and early access puts you in
-              the first one.
+              buddy runs in your phone's browser and sits on your home screen like an app. Every
+              screen below is the real thing, captured from the running build rather than mocked up. We
+              are opening access in waves, and early access puts you in the first one.
             </p>
             <nav className="tr-jump" aria-label="Jump to a section">
               {SECTIONS.map(({ id, eyebrow, Icon, color }) => (
@@ -410,24 +383,21 @@ export function Tour() {
               <div>
                 <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: "0 0 14px" }}>
                   The map can only show you what you gave it. Three entries in a month is a chart with
-                  three dots and nothing to say. Write four or five times a week and it can tell you that
-                  Sunday nights run anxious, or that the word you keep reaching for is not sad, it is
-                  tired.
+                  three dots and nothing to say. Write a few times a week and the threads start to show
+                  which feelings keep coming back, and when you tend to write.
                 </p>
                 <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: 0 }}>
                   You cannot see a pattern from inside a single bad day. That is the whole reason to come
-                  back. Not to keep a number alive.
+                  back.
                 </p>
               </div>
               <div>
                 <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: "0 0 14px" }}>
-                  So the reward for showing up is not points. It is resolution. The more you write, the
-                  sharper the map gets and the more confident its noticings become.
+                  The more you write, the clearer the map gets.
                 </p>
-                <p className="text-[15px] leading-[1.65] text-dim" style={{ margin: 0 }}>
-                  Miss a day and nothing dies, nothing turns red, and buddy will not guilt you into
-                  opening it. Some weeks you are fine and do not need this. That is a good outcome, not a
-                  failure.
+                <p className="text-[15px] leading-[1.65] text-fog" style={{ margin: 0 }}>
+                  Miss a day and nothing turns red, and buddy will not guilt you into opening it. Some
+                  weeks you are fine and do not need this. That is a good outcome.
                 </p>
               </div>
             </div>
@@ -446,8 +416,8 @@ export function Tour() {
             </h2>
             <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: "0 0 26px", maxWidth: "62ch" }}>
               A notes app holds your words. A paper journal holds them and asks nothing. A general AI
-              chat answers fast, forgets you tomorrow, and is happy to tell you what to do about your
-              marriage. buddy sits somewhere none of those do.
+              chat answers fast, scrolls away, and is happy to tell you what to do about your marriage.
+              buddy sits somewhere none of those do.
             </p>
             <div className="tr-table-wrap">
               <table className="tr-table">
@@ -490,40 +460,9 @@ export function Tour() {
           </div>
         </section>
 
-        {/* Daily ritual */}
-        <section className="tr-anchor tr-sec px-6" id="ritual">
-          <Ambient i={7} color={IRIS} />
-          <div className="tr-band" data-reveal="">
-            <p className="eyebrow" style={{ margin: "0 0 12px", color: IRIS }}>
-              A PLACE IN YOUR DAY
-            </p>
-            <h2 className="h-display" style={{ margin: "0 0 26px", fontSize: "clamp(26px, 3.1vw, 36px)", lineHeight: 1.14 }}>
-              Two minutes, twice a day.
-            </h2>
-            <div className="tr-two tr-ritual">
-              <div>
-                <h3 className="font-display" style={{ color: MINT }}>Start your day</h3>
-                <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: 0 }}>
-                  Open buddy and see which way your week has been leaning. Take two minutes with a
-                  check-in, body, mind and heart, and name where you are actually starting from. It is a
-                  smaller thing than a plan, and it makes the rest of the day less of a surprise.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-display" style={{ color: LILAC }}>End your night</h3>
-                <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: 0 }}>
-                  Write it out, or just talk. Say what happened, or the one thing that will not leave you
-                  alone. buddy suggests what it heard you feeling, you fix it if it got it wrong, and that
-                  feeling joins the map. Then you put the phone down.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* Depth and limits */}
         <section className="tr-anchor tr-sec px-6" id="limits">
-          <Ambient i={8} color={MINT} />
+          <Ambient i={7} color={MINT} />
           <div className="tr-band" data-reveal="">
             <p className="eyebrow" style={{ margin: "0 0 12px", color: MINT }}>
               YOU SET THE DEPTH
@@ -541,7 +480,7 @@ export function Tour() {
               {[
                 ["It is not a therapist.", "buddy cannot diagnose you and will not try. For anything heavy or ongoing, a real professional is the right call, and buddy will say so."],
                 ["It stops if you are in danger.", "If something you write sounds like a crisis, buddy stops the conversation and shows you real helplines instead of carrying on."],
-                ["Your words stay yours.", "Entries are private to your account. Export everything or delete everything, whenever you want, in one click."],
+                ["Your words stay yours.", "Entries are private to your account. Export everything, or delete your account and everything in it, whenever you want."],
               ].map(([h, b]) => (
                 <div key={h} className="tr-limit">
                   <p className="font-display" style={{ margin: "0 0 5px", fontSize: 16.5, fontWeight: 600 }}>

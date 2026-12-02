@@ -18,7 +18,7 @@ Every color, radius, size and line of copy comes from there. When in doubt, open
 Buddy app/          (git: ctrlaltishipit/buddyai · Vercel project: buddyai)
 ├── index.html                    Google Fonts (Bricolage Grotesque + Plus Jakarta Sans), PWA meta
 ├── design/buddy-redesign.reference.html   THE DESIGN SPEC (read-only reference)
-├── public/                       manifest + icons; media/ holds product clips (WebM + MP4 + poster, played by components/LoopVideo)
+├── public/                       manifest + icons; media/film/ holds launch-film clips (MP4 + JPG still; lib/film-clips.ts says where each is used, components/LoopVideo plays them)
 ├── src/
 │   ├── main.tsx                  BrowserRouter + StoreProvider
 │   ├── styles/

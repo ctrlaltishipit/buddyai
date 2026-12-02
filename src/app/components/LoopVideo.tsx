@@ -1,20 +1,23 @@
 /**
- * LoopVideo: a short, silent product clip that behaves like a GIF.
+ * LoopVideo: a short, silent clip from the launch film that behaves like a GIF.
  *
- * Served as WebM + MP4 (an 11 MB GIF becomes under 1 MB), muted, looping and
- * inline so phones play it in place. It plays only while it is on screen,
- * and for people who ask for reduced motion it does not start on its own:
- * they see the poster and can press play.
+ * Files live in public/media/film/<name>.mp4 with a still <name>.jpg beside it
+ * (1280 px, muted, cut to loop). Nothing is fetched until the clip is within
+ * 200 px of the screen; it plays while visible and pauses when scrolled away.
+ * The box keeps a 16:9 shape so nothing jumps while it loads. Visitors who
+ * prefer reduced motion get the still, and can press play if they want to.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+const FILM = (name: string) => ({ src: `/media/film/${name}.mp4`, poster: `/media/film/${name}.jpg` });
+
 export interface LoopVideoProps {
-  /** Path without extension, e.g. "/media/journal-flow" (expects .webm, .mp4 and -poster.jpg). */
-  src: string;
+  /** Clip name in public/media/film, without extension. */
+  name: string;
   /** What the clip shows, read by screen readers. */
   label: string;
-  width: number;
-  height: number;
+  /** Corner radius, to match the cards around it. */
+  radius?: number;
   className?: string;
   style?: CSSProperties;
 }
@@ -27,19 +30,29 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-export function LoopVideo({ src, label, width, height, className, style }: LoopVideoProps) {
+export function LoopVideo({ name, label, radius = 20, className, style }: LoopVideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const [reduced] = useState(prefersReducedMotion);
+  const [near, setNear] = useState(false);
+  const { src, poster } = FILM(name);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || reduced || typeof IntersectionObserver === "undefined") return;
+    if (!el || reduced) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) void el.play().catch(() => undefined);
-        else el.pause();
+        if (entry.isIntersecting) {
+          setNear(true);
+          void el.play().catch(() => undefined);
+        } else {
+          el.pause();
+        }
       },
-      { threshold: 0.25 },
+      { rootMargin: "200px" },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -49,20 +62,31 @@ export function LoopVideo({ src, label, width, height, className, style }: LoopV
     <video
       ref={ref}
       className={className}
-      style={{ display: "block", width: "100%", height: "auto", ...style }}
-      width={width}
-      height={height}
-      poster={`${src}-poster.jpg`}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "auto",
+        aspectRatio: "16 / 9",
+        objectFit: "cover",
+        borderRadius: radius,
+        background: "#0A0908",
+        ...style,
+      }}
+      width={1280}
+      height={720}
+      // The source is attached once the clip is near the screen. With reduced
+      // motion it is attached at once, but preload="none" fetches nothing
+      // until the visitor presses play.
+      src={near || reduced ? src : undefined}
+      poster={poster}
       muted
       loop
       playsInline
-      preload={reduced ? "none" : "metadata"}
+      autoPlay={!reduced}
+      preload="none"
       controls={reduced}
       aria-label={label}
-    >
-      <source src={`${src}.webm`} type="video/webm" />
-      <source src={`${src}.mp4`} type="video/mp4" />
-    </video>
+    />
   );
 }
 

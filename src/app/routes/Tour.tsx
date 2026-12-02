@@ -11,6 +11,8 @@ import { BookOpen, House, MessageCircle, Settings as Cog, Waves, type LucideIcon
 import { BuddyBlob } from "../components/BuddyBlob";
 import { SiteFooter } from "../components/SiteFooter";
 import { SiteNav } from "../components/SiteNav";
+import { LoopVideo } from "../components/LoopVideo";
+import { CLIPS, type FilmClip } from "../lib/film-clips";
 import { useReveal } from "../lib/useReveal";
 
 const MINT = "#FFD23F";
@@ -27,6 +29,8 @@ interface Section {
   points: string[];
   shot: string;
   alt: string;
+  /** Film clips shown under the card, each used only here. */
+  clips?: FilmClip[];
 }
 
 const SECTIONS: Section[] = [
@@ -44,6 +48,7 @@ const SECTIONS: Section[] = [
     ],
     shot: "/shots/home.png",
     alt: "The buddy home screen showing a weekly leaning, seven days of check-ins and recent entries",
+    clips: [CLIPS.tap],
   },
   {
     id: "journal",
@@ -59,6 +64,7 @@ const SECTIONS: Section[] = [
     ],
     shot: "/shots/journal.png",
     alt: "The buddy journal screen with writing formats and earlier entries tagged with feelings",
+    clips: [CLIPS.yourWay, CLIPS.notices],
   },
   {
     id: "reflector",
@@ -74,6 +80,7 @@ const SECTIONS: Section[] = [
     ],
     shot: "/shots/reflector.png",
     alt: "A conversation with the Reflector, which replies with a question rather than advice",
+    clips: [CLIPS.listens],
   },
   {
     id: "map",
@@ -89,6 +96,7 @@ const SECTIONS: Section[] = [
     ],
     shot: "/shots/map.png",
     alt: "The emotion map showing gratitude, anxiety, tiredness and joy across a week",
+    clips: [CLIPS.threads],
   },
   // vp7 'Something clear to say.' goes here once the 'My weeks, in a few lines' card ships in the app. Do not add it before.
   {
@@ -141,6 +149,11 @@ const TOUR_CSS = `
 .tr-card.flip .tr-device { order: 1; }
 
 .tr-device { display: flex; justify-content: center; }
+.tr-clips { position: relative; max-width: 1080px; margin: 28px auto 0; display: grid; gap: 22px; }
+.tr-clips[data-count="1"] { max-width: 880px; }
+.tr-clips[data-count="2"] { grid-template-columns: 1fr 1fr; }
+.tr-clips video, .tr-clip-wide video { box-shadow: 0 30px 80px -30px rgba(255,122,26,.3), 0 12px 40px rgba(0,0,0,.45); }
+.tr-clip-wide { max-width: 720px; margin: 6px 0 26px; }
 .tr-phone {
   position: relative;
   width: 100%;
@@ -215,6 +228,7 @@ const TOUR_CSS = `
   .tr-band { padding: 32px 26px; }
   .tr-two { grid-template-columns: 1fr; gap: 26px; }
   .tr-limits { grid-template-columns: 1fr; }
+  .tr-clips[data-count="2"] { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
   .tr-card, .tr-card.flip, .tr-band { padding: 26px 20px; border-radius: 20px; }
@@ -366,6 +380,13 @@ export function Tour() {
                 </div>
               </div>
             </div>
+            {s.clips && (
+              <div className="tr-clips" data-count={s.clips.length} data-reveal="">
+                {s.clips.map((c) => (
+                  <LoopVideo key={c.name} name={c.name} label={c.label} radius={20} />
+                ))}
+              </div>
+            )}
           </section>
         ))}
 
@@ -379,6 +400,9 @@ export function Tour() {
             <h2 className="h-display" style={{ margin: "0 0 16px", fontSize: "clamp(26px, 3.1vw, 36px)", lineHeight: 1.14, maxWidth: "20ch" }}>
               A streak here is not a badge.
             </h2>
+            <div className="tr-clip-wide">
+              <LoopVideo name={CLIPS.noRed.name} label={CLIPS.noRed.label} radius={18} />
+            </div>
             <div className="tr-two" style={{ marginTop: 22 }}>
               <div>
                 <p className="text-[16px] leading-[1.68] text-fog" style={{ margin: "0 0 14px" }}>
@@ -477,12 +501,15 @@ export function Tour() {
               midnight is not actually helping you hear yourself.
             </p>
             <div className="tr-limits">
-              {[
+              {([
                 ["It is not a therapist.", "buddy cannot diagnose you and will not try. For anything heavy or ongoing, a real professional is the right call, and buddy will say so."],
                 ["It stops if you are in danger.", "If something you write sounds like a crisis, buddy stops the conversation and shows you real helplines instead of carrying on."],
-                ["Your words stay yours.", "Entries are private to your account. Export everything, or delete your account and everything in it, whenever you want."],
-              ].map(([h, b]) => (
+                ["Your words stay yours.", "Entries are private to your account. Export everything, or delete your account and everything in it, whenever you want.", CLIPS.private],
+              ] as Array<[string, string, FilmClip?]>).map(([h, b, clip]) => (
                 <div key={h} className="tr-limit">
+                  {clip && (
+                    <LoopVideo name={clip.name} label={clip.label} radius={12} style={{ marginBottom: 14 }} />
+                  )}
                   <p className="font-display" style={{ margin: "0 0 5px", fontSize: 16.5, fontWeight: 600 }}>
                     {h}
                   </p>

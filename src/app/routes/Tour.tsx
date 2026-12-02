@@ -11,7 +11,6 @@ import { BookOpen, House, MessageCircle, Settings as Cog, Waves, type LucideIcon
 import { BuddyBlob } from "../components/BuddyBlob";
 import { SiteFooter } from "../components/SiteFooter";
 import { SiteNav } from "../components/SiteNav";
-import { LoopVideo } from "../components/LoopVideo";
 import { useReveal } from "../lib/useReveal";
 
 const MINT = "#FFD23F";
@@ -28,8 +27,6 @@ interface Section {
   points: string[];
   shot: string;
   alt: string;
-  /** Optional clip shown under the card (path without extension, see LoopVideo). */
-  clip?: { src: string; label: string; caption: string };
 }
 
 const SECTIONS: Section[] = [
@@ -62,12 +59,6 @@ const SECTIONS: Section[] = [
     ],
     shot: "/shots/journal.png",
     alt: "The buddy journal screen with writing formats and earlier entries tagged with feelings",
-    clip: {
-      src: "/media/journal-flow",
-      label:
-        "A short clip of the buddy journal: someone writes that they're tired and still worried about Friday, buddy notices anxiety and tiredness and asks if that fits, and they tick the feelings to keep.",
-      caption: "Watch it work: you write, buddy notices and asks, and you decide which feelings to keep.",
-    },
   },
   {
     id: "reflector",
@@ -150,9 +141,6 @@ const TOUR_CSS = `
 .tr-card.flip .tr-device { order: 1; }
 
 .tr-device { display: flex; justify-content: center; }
-.tr-clip { position: relative; max-width: 880px; margin: 34px auto 0; }
-.tr-clip-frame { border-radius: 22px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); background: #0A0908;
-  box-shadow: 0 30px 80px -30px rgba(255,122,26,.35), 0 12px 40px rgba(0,0,0,.45); }
 .tr-phone {
   position: relative;
   width: 100%;
@@ -378,16 +366,6 @@ export function Tour() {
                 </div>
               </div>
             </div>
-            {s.clip && (
-              <figure className="tr-clip" data-reveal="">
-                <div className="tr-clip-frame">
-                  <LoopVideo src={s.clip.src} label={s.clip.label} width={720} height={406} />
-                </div>
-                <figcaption className="text-center text-[14px] leading-[1.6] text-fog" style={{ marginTop: 14 }}>
-                  {s.clip.caption}
-                </figcaption>
-              </figure>
-            )}
           </section>
         ))}
 

@@ -1,5 +1,5 @@
 /**
- * About — why buddy exists.
+ * About: why buddy exists.
  *
  * The problem it is trying to solve, the vision, the mission, and the
  * principles we hold ourselves to. Everything claimed here is true of the
@@ -25,18 +25,60 @@ const PRINCIPLES: Array<{ title: string; body: string; color: string }> = [
   },
   {
     title: "You name your own feelings.",
-    body: "buddy suggests what it heard, and you confirm it or correct it. The record is written by you, not decided about you. That one difference is why the map is worth trusting later.",
+    body: "buddy suggests what it heard, and you confirm it or correct it. The record is written by you. That one difference is why the map is worth trusting later.",
     color: IRIS,
   },
   {
     title: "Nothing is engineered to hurt.",
-    body: "No dying streaks, no guilt, no pressure to come back. If you are having a good month and do not need buddy, that is the product working, not a user we lost.",
+    body: "No guilt, no pressure to come back. If you are having a good month and do not need buddy, that is the product working.",
     color: LILAC,
   },
   {
     title: "Your words stay yours.",
-    body: "Entries are private to your account. Export everything or delete everything, in one click, whenever you want. We would rather you be able to leave than feel stuck.",
+    body: "Entries are private to your account. Export everything, or delete your account and everything in it, whenever you want. We would rather you be able to leave than feel stuck.",
     color: IRIS,
+  },
+];
+
+/* What people already try at that hour, and where each one stops. A row with a
+   figure carries its source; the figures describe the world, never buddy. */
+const TRIES: Array<{ label: string; line: string; source?: { text: string; note?: string; href: string } }> = [
+  {
+    label: "A message to a friend",
+    line: "Typed at 1:50 a.m., then deleted. Among employees in India with symptoms who did nothing about them, the most common reason was fear of how it would look (24.8%).",
+    source: {
+      text: "Deloitte India, Mental health and well-being in the workplace, Sep 2022",
+      href: "https://www.deloitte.com/content/dam/assets-shared/legacy/docs/perspectives/2022/gx-mental-health-2022-report-noexp.pdf",
+    },
+  },
+  {
+    label: "A journal",
+    line: "It asks for a page on the night you have nothing left, so most notebooks stop at Day 1.",
+  },
+  {
+    label: "A mood app",
+    line: "One tap says nothing about why, and the streak breaks in the bad week. Across 93 popular mental health apps, the median one kept 3.3% of its users after 30 days.",
+    source: {
+      text: "Baumel et al., Journal of Medical Internet Research, Sep 2019",
+      href: "https://doi.org/10.2196/14567",
+    },
+  },
+  {
+    label: "A chatbot",
+    line: "It's up at 2 a.m., then hands you seven tips. The chat scrolls away and never draws your weeks as a map you can check. In the UK, 37% of adults have used a chatbot for mental health or wellbeing.",
+    source: {
+      text: "As reported by the Financial Times, Jun 2026, reporting Mental Health UK and Censuswide",
+      note: "(UK adults, 2025)",
+      href: "https://www.ft.com/content/a4ee9f36-74a5-4eac-8292-be2da893ae48",
+    },
+  },
+  {
+    label: "A therapist",
+    line: "The right call for anything heavy, and buddy points there. It isn't there at 2 a.m., and India has 0.75 psychiatrists for every 100,000 people.",
+    source: {
+      text: "Press Information Bureau, Government of India, Understanding Mental Health, Nov 2025",
+      href: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2188003",
+    },
   },
 ];
 
@@ -58,6 +100,17 @@ const ABOUT_CSS = `
 .ab-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .ab-card { padding: 26px 28px; border-radius: 20px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.018); }
 .ab-principles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ab-tries { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ab-try { display: grid; grid-template-columns: 200px 1fr; gap: 6px 22px; padding: 20px 24px; }
+.ab-source { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #B9B1A3; }
+.ab-source a, .ab-care a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ab-source a:hover, .ab-care a:hover { color: #F7F3EA; }
+@media (max-width: 719px) {
+  .ab-try { grid-template-columns: 1fr; }
+  /* Phone tap targets: source and helpline links get a 44px tall hit area. */
+  .ab-source { margin-top: 0; }
+  .ab-source a, .ab-care a { display: inline-flex; align-items: center; min-height: 44px; }
+}
 .ab-founder { display: grid; grid-template-columns: 168px 1fr; gap: 30px; align-items: start; }
 .ab-photo { width: 168px; height: 168px; border-radius: 22px; overflow: hidden; border: 1px solid rgba(255,255,255,.10); background: linear-gradient(160deg, #2A2621, #131110); flex: none; }
 .ab-photo img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.03); }
@@ -163,26 +216,51 @@ export function About() {
           <Amb i={1} tone="glow-ember" />
           <div className="ab-band" data-reveal="">
             <p className="eyebrow" style={{ margin: "0 0 12px", color: LILAC }}>
-              THE PROBLEM
+              THE PROBLEM, UP CLOSE
             </p>
             <h2 className="h-display" style={{ margin: "0 0 18px", fontSize: "clamp(25px, 3vw, 34px)", lineHeight: 1.16 }}>
-              The feeling arrives at the wrong hour.
+              Why tonight always looks too small.
             </h2>
             <p className="text-[16.5px] leading-[1.68] text-fog" style={{ margin: "0 0 15px" }}>
-              It is late. Something is sitting on your chest. Everyone you would call is asleep, or
-              busy, or you do not want to be the friend who keeps bringing this up. So you scroll
-              instead, and the feeling goes nowhere.
-            </p>
-            <p className="text-[16.5px] leading-[1.68] text-fog" style={{ margin: "0 0 15px" }}>
-              The next morning it is gone, mostly. And that is the real loss. Not the bad night, but
-              that it left no trace. Six months later you cannot tell anyone whether it has been
-              getting better or worse, because nobody remembers their own weeks accurately. You only
-              remember how you feel right now, and you assume it has always been this way.
+              When something heavy turns up late at night, you decide whether it's worth telling anyone
+              with only tonight to go on. The friend you'd call has an early start, and you don't want to
+              be the one who keeps bringing this up. So you scroll, and by morning it has mostly gone.
             </p>
             <p className="text-[16.5px] leading-[1.68] text-fog" style={{ margin: 0 }}>
-              Journals ask you to write when you have the least energy to write. Mood trackers reduce
-              a whole day to one tap, which tells you nothing come March. And a general chatbot will
-              talk to you at 2am, then forget you completely by morning.
+              That's the real cost. It leaves no trace, so when it comes back on Thursday it still looks
+              like one bad night. Weeks later you can't tell anyone if things have been getting better or
+              worse, so you keep it to yourself.
+            </p>
+
+            <h3 className="font-display" style={{ margin: "26px 0 14px", fontSize: 19, fontWeight: 600, color: "#F7F3EA" }}>
+              What people try, and where it stops
+            </h3>
+            <ul role="list" className="ab-tries">
+              {TRIES.map((t) => (
+                <li key={t.label} className="ab-card ab-try">
+                  <p className="font-semibold" style={{ margin: 0, fontSize: 15.5, color: MINT }}>
+                    {t.label}
+                  </p>
+                  <div>
+                    <p className="text-fog" style={{ margin: 0, fontSize: 15.5, lineHeight: 1.62 }}>
+                      {t.line}
+                    </p>
+                    {t.source && (
+                      <p className="ab-source">
+                        <a href={t.source.href} target="_blank" rel="noopener noreferrer">
+                          {t.source.text}
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                        {t.source.note ? ` ${t.source.note}` : null}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="ab-care text-fog" style={{ margin: "18px 0 0", fontSize: 13, lineHeight: 1.6 }}>
+              buddy is not a substitute for professional care. In India, Tele MANAS is free and open 24x7 on{" "}
+              <a href="tel:14416">14416</a>.
             </p>
           </div>
         </section>
@@ -212,8 +290,8 @@ export function About() {
               </div>
             </div>
             <p className="text-[16.5px] leading-[1.68] text-fog" style={{ margin: "22px 0 0" }}>
-              That second half is the part most apps skip. Talking helps in the moment. A record helps
-              in six months. buddy is built so the same two minutes gives you both.
+              That second half is the part buddy is built around. Talking helps in the moment. A record
+              helps in six months. Write it down and it becomes part of your map.
             </p>
           </div>
         </section>
@@ -272,7 +350,7 @@ export function About() {
                 <h2 className="h-display" style={{ margin: "0 0 4px", fontSize: "clamp(23px, 2.6vw, 30px)", lineHeight: 1.16 }}>
                   Deekshitha Sreerala
                 </h2>
-                <p className="text-dim" style={{ margin: "0 0 16px", fontSize: 14.5, letterSpacing: ".02em" }}>
+                <p className="text-fog" style={{ margin: "0 0 16px", fontSize: 14.5, letterSpacing: ".02em" }}>
                   Founder · Product and AI
                 </p>
                 <p className="text-[16.5px] leading-[1.68] text-fog" style={{ margin: "0 0 14px" }}>

@@ -1,13 +1,21 @@
 /**
- * Shared footer for the public pages (Landing, Tour).
+ * Shared footer for the public pages (Landing, Tour, About).
  *
  * Carries the early-access call to action on every page, so a visitor can sign
- * up from wherever they stopped reading, plus the care disclaimer that has to
- * appear anywhere we talk about feelings.
+ * up from wherever they stopped reading, plus the care line that has to appear
+ * anywhere we talk about feelings. The care line names Tele MANAS, India's
+ * free 24x7 line, with both numbers as tap-to-call links. Sources: Press
+ * Information Bureau, "Understanding Mental Health", 9 Nov 2025 (both
+ * numbers); WHO Country Office for India, Rapid Assessment Report on Tele
+ * MANAS, 2024, p.21 (toll-free, 24x7).
  */
 import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "./Logo";
+
+/** Underlined, inherits the line's colour, and 44px tall to tap on phones. */
+const TEL_LINK =
+  "underline underline-offset-2 text-inherit hover:text-snow max-[720px]:inline-flex max-[720px]:min-h-[44px] max-[720px]:items-center";
 
 export interface SiteFooterProps {
   /** Headline above the call to action. */
@@ -70,9 +78,17 @@ export function SiteFooter({
               <Link to="/signup">Early access</Link>
             </nav>
           </div>
-          <p className="m-0 text-[12px] leading-[1.6] text-dim">
-            buddy is not a substitute for professional care. If you're in crisis, please reach out to a
-            hotline. buddy can help you find one.
+          <p className="m-0 text-[12px] leading-[1.6] text-fog">
+            buddy is not a substitute for professional care. If it's more than you can carry right now, in
+            India you can call Tele MANAS, free and open 24x7, on{" "}
+            <a href="tel:14416" className={TEL_LINK}>
+              14416
+            </a>{" "}
+            or{" "}
+            <a href="tel:18008914416" className={TEL_LINK}>
+              1-800-891-4416
+            </a>
+            .
             <br />© 2026 buddy.ai. Yours alone.
           </p>
         </div>

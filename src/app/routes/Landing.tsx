@@ -3,11 +3,16 @@
  *
  * Visual spec: web/design/buddy-redesign.reference.html → SCREEN: LANDING.
  * This page makes no API calls. The emotion-map chart is a static,
- * illustrative SVG copied from the reference — the real chart lives in the app.
+ * illustrative SVG copied from the reference; the real chart lives in the app.
+ *
+ * Reading order: hero, WHY (the problem, with sourced figures), WHAT (the four
+ * things buddy does today), HOW (a night with buddy), then the map, privacy
+ * and companions. Every figure carries its source line, and every line of copy
+ * describes something the built app already does.
  */
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router";
-import { ArrowRight, Lock, Sparkles, Waves } from "lucide-react";
+import { ArrowRight, Lock, MessageCircle, PenLine, Waves, type LucideIcon } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
 import { GuidedTour } from "../components/GuidedTour";
 import { Logo } from "../components/Logo";
@@ -25,39 +30,126 @@ const FOG = "#B9B1A3";
 const DIM = "#7D766B";
 const NIGHT_3 = "#16130F";
 
-// ---------- Copy (verbatim from the reference) ----------
+// ---------- Copy ----------
 
-const WHY = [
+const GALLUP_INDIA =
+  "https://www.gallup.com/workplace/705650/state-of-the-global-workplace-india-country-level-data.aspx";
+
+interface Stat {
+  figure: string;
+  /** Long figures ("12 a.m. to 6 a.m.") render a size down so they fit one line. */
+  compact?: boolean;
+  line: string;
+  /** Linked publisher text, then the plain-text sample note after it. */
+  source: string;
+  note: string;
+  href: string;
+}
+
+/* Figures describe the world, never a result of buddy. Wording rules: say
+   "employees in India" for both Gallup figures, never call the 36% rising,
+   and never say a person's mood drops at night (one report per person). */
+const STATS: Stat[] = [
   {
-    Icon: Waves,
+    figure: "36%",
+    line: "of employees in India felt sadness for a lot of the previous day. The world average is 23%.",
+    source: "Gallup, State of the Global Workplace 2026, India data",
+    note: "(three-year average to 2025)",
+    href: GALLUP_INDIA,
+  },
+  {
+    figure: "28%",
+    line: "of employees in India felt lonely for a lot of the previous day, against 22% worldwide.",
+    source: "Gallup, State of the Global Workplace 2026, India data",
+    note: "(2025)",
+    href: GALLUP_INDIA,
+  },
+  {
+    figure: "12 a.m. to 6 a.m.",
+    compact: true,
+    line: "In a study of nearly half a million people, the lowest moods were logged in these hours, when the people you'd call are asleep.",
+    source: "Mendoza et al., PLOS Digital Health, Sep 2026",
+    note: "(468,092 people, one mood report each)",
+    href: "https://doi.org/10.1371/journal.pdig.0001754",
+  },
+];
+
+/* Second row. The 42% and the 28% above come from different surveys that asked
+   different questions, so they stay in separate tiles and are never joined. */
+const STATS_MORE: Stat[] = [
+  {
+    figure: "42%",
+    line: "of employees say they feel lonely at work, in Gartner research. Gartner does not name the countries.",
+    source: "Gartner, HR Symposium/Xpo Day 2 highlights, Oct 2026",
+    note: "(countries not stated)",
+    href: "https://www.gartner.com/en/newsroom/press-releases/2026-10-27-gartner-hr-symposium-xpo-orlando-day-2-highlights",
+  },
+  {
+    figure: "24%",
+    line: "of the Gen Z professionals Deloitte surveyed in India say they feel stressed all or most of the time.",
+    source: "Deloitte, 2026 Gen Z and Millennial Survey, India profile, May 2026",
+    note: "(506 Gen Z respondents in India)",
+    href: "https://www.deloitte.com/content/dam/assets-zone1/in/en/docs/campaigns/2026/in-2026-genz-millennial-survey-country-report-india.pdf",
+  },
+];
+
+const TELE_MANAS_COUNT_SOURCE =
+  "https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2321522&reg=48&lang=2";
+
+interface WhatCard {
+  Icon: LucideIcon;
+  color: string;
+  bg: string;
+  tint: string;
+  moment: string;
+  title: string;
+  body: string;
+}
+
+const WHAT_CARDS: WhatCard[] = [
+  {
+    Icon: MessageCircle,
     color: MINT,
     bg: "rgba(255,210,63,.12)",
     tint: "rgba(255,210,63,.4)",
-    title: "There when there's no one else.",
-    body: "Some days you need to say it out loud and nobody is free. buddy is around at 3am, on a flat Monday, or right after good news lands.",
+    moment: "When your friend is asleep",
+    title: "A buddy that listens and asks.",
+    body: "It never diagnoses and never tells you what to do. The chat is never saved, so you can say it once and let it go.",
+  },
+  {
+    Icon: PenLine,
+    color: IRIS,
+    bg: "rgba(255,122,26,.14)",
+    tint: "rgba(255,122,26,.45)",
+    moment: "When you have no words left",
+    title: "One tap still counts.",
+    body: "Tap how you feel, or write the whole thing. Miss a day and nothing turns red.",
+  },
+  {
+    Icon: Waves,
+    color: LILAC,
+    bg: "rgba(242,78,30,.14)",
+    tint: "rgba(242,78,30,.45)",
+    moment: "When you can't tell if it's getting worse",
+    title: "See whether it was one bad night or a bad month.",
+    body: "The feelings you keep become threads on your map, read back in plain words: what was most present, and what shifted.",
   },
   {
     Icon: Lock,
     color: IRIS,
     bg: "rgba(255,122,26,.14)",
     tint: "rgba(255,122,26,.45)",
-    title: "Private to you, always.",
-    body: "Your entries belong to your account and nothing else. Nobody else can open them. Not other users, not us.",
+    moment: "When you'd rather nobody knew",
+    title: "Private to your account.",
+    body: "No one else will read it. Export everything, or delete your account, any time.",
   },
-  {
-    Icon: Sparkles,
-    color: LILAC,
-    bg: "rgba(242,78,30,.14)",
-    tint: "rgba(242,78,30,.45)",
-    title: "See how you've been.",
-    body: "Every entry adds to a map of your feelings, so the patterns show up on their own.",
-  },
-] as const;
+];
 
 const HOW = [
-  { n: "01", color: MINT, title: "Say what's going on", body: "Type it or say it. A whole story or half a sentence. However it comes out is fine." },
-  { n: "02", color: IRIS, title: "buddy listens", body: "It picks up what you're feeling underneath and asks you something back, so you can keep going." },
-  { n: "03", color: LILAC, title: "Watch it add up", body: "Each entry adds a thread to your map. Look back any time to see how things have shifted." },
+  { n: "01", color: MINT, title: "Put it down", body: "Tap how you feel, or write it however it comes out. A whole story or half a sentence. It all counts." },
+  { n: "02", color: IRIS, title: "Talk it through", body: "If you want to keep going, the Reflector listens and asks. It never tells you what to do, and the chat is never saved." },
+  { n: "03", color: LILAC, title: "Keep what fits", body: "buddy suggests the feelings it hears in your words. You tick or cross each one." },
+  { n: "04", color: MINT, title: "Watch it add up", body: "Each feeling you keep becomes a thread on your map. Look back over a week, a month or all of it." },
 ] as const;
 
 const LEGEND = [
@@ -67,10 +159,10 @@ const LEGEND = [
 ] as const;
 
 const PRIVACY = [
-  "Every entry is tied to your account, and nobody else can open it.",
-  "We never see your password.",
-  "Your writing is read once to pick up feelings, then that working copy is dropped.",
-  "Export everything or delete everything, any time, in one click.",
+  "Private to your account. No one else will read it.",
+  "The Reflector chat is never saved.",
+  "Export everything, or delete your account and everything in it, any time.",
+  "buddy is not a therapist, and it never pretends to be a person.",
 ] as const;
 
 /** Per-companion morph speed + hover border tint (from the reference). */
@@ -78,6 +170,14 @@ const COMPANION_STYLE: Record<CompanionId, { speed: number; tint: string }> = {
   sage: { speed: 1, tint: "rgba(255,210,63,.5)" },
   sol: { speed: 0.85, tint: "rgba(255,122,26,.5)" },
   ember: { speed: 1.25, tint: "rgba(255,122,26,.5)" },
+};
+
+/** Landing-only card lines. All three companions give the same replies today,
+    so the page describes how each one looks and never a personality. */
+const COMPANION_LINE: Record<CompanionId, string> = {
+  sage: "Sunlit yellow, soft and still.",
+  sol: "Gold into orange, warm like late afternoon.",
+  ember: "Deep orange with a low glow.",
 };
 
 const NAV_LINKS = [
@@ -93,17 +193,6 @@ const NAV_ROUTES = [
 ] as const;
 
 // ---------- Helpers ----------
-
-/** "Aug 21 to 27" (or "Aug 29 to Sep 4") for the 7-day window ending today. */
-function weekRangeLabel(today = new Date()): string {
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const start = new Date(end);
-  start.setDate(end.getDate() - 6);
-  const mon = (d: Date) => d.toLocaleDateString(undefined, { month: "short" });
-  return start.getMonth() === end.getMonth()
-    ? `${mon(start)} ${start.getDate()} to ${end.getDate()}`
-    : `${mon(start)} ${start.getDate()} to ${mon(end)} ${end.getDate()}`;
-}
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -137,17 +226,40 @@ const LANDING_CSS = `
 .lp-privacy { display: grid; grid-template-columns: auto 1fr; gap: 44px; align-items: center; padding: 56px; }
 .lp-privacy-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; }
 .lp-cta-panel { padding: 64px 40px; }
+.lp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin: 0; padding: 0; list-style: none; }
+.lp-stats-2 { grid-template-columns: repeat(2, 1fr); margin-top: 22px; }
+.lp-source { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: ${FOG}; }
+.lp-source a, .lp-care a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lp-source a:hover, .lp-care a:hover { color: #F7F3EA; }
+.lp-what-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.lp-how-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+@media (max-width: 1099px) {
+  .lp-what-grid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 900px) {
   .lp-map-grid { grid-template-columns: 1fr; gap: 36px; }
+}
+@media (max-width: 899px) {
+  .lp-how-grid { grid-template-columns: repeat(2, 1fr); row-gap: 34px; }
+  .lp-how-line { display: none; }
 }
 @media (max-width: 720px) {
   .lp-nav-links { display: none; }
   .lp-nav-inner { padding: 12px 18px; gap: 12px; }
   .lp-hero { padding: 40px 20px 52px; }
-  .lp-how-line { display: none; }
+  .lp-stats, .lp-stats-2 { grid-template-columns: 1fr; }
+  /* Phone tap targets: source and helpline links get a 44px tall hit area. */
+  .lp-source { margin-top: 2px; }
+  .lp-source a, .lp-care a { display: inline-flex; align-items: center; min-height: 44px; }
   .lp-privacy { grid-template-columns: 1fr; gap: 28px; padding: 36px 26px; }
   .lp-privacy-list { grid-template-columns: 1fr; }
   .lp-cta-panel { padding: 48px 22px; }
+}
+@media (max-width: 639px) {
+  .lp-what-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 559px) {
+  .lp-how-grid { grid-template-columns: 1fr; }
 }
 `;
 
@@ -234,7 +346,7 @@ export function Landing() {
               className="eyebrow anim-fade-up text-mint"
               style={{ ...fadeUp(0.1), margin: "26px 0 14px", fontSize: 12.5, letterSpacing: ".32em" }}
             >
-              YOUR AI COMPANION AND JOURNAL
+              A PRIVATE COMPANION AND JOURNAL
             </p>
             <h1
               id="hero-title"
@@ -254,9 +366,9 @@ export function Landing() {
               className="anim-fade-up text-fog"
               style={{ ...fadeUp(0.26), margin: "20px auto 0", maxWidth: 840, fontSize: 17.5, lineHeight: 1.6 }}
             >
-              Vent, think out loud, or just write the day down.
+              Put it down tonight, in one tap or a few lines. See what your weeks add up to.
               <br />
-              buddy listens, helps you make sense of it, and keeps every word private to you.
+              buddy listens, asks, and keeps your entries private to your account.
               <br />
               <span className="text-mint">Create your buddy now and we will email you when app access opens.</span>
             </p>
@@ -268,30 +380,112 @@ export function Landing() {
                 Show me around
               </button>
             </div>
-            <p className="anim-fade-up text-dim" style={{ ...fadeUp(0.42), margin: "22px 0 0", fontSize: 13 }}>
+            <p className="anim-fade-up text-fog" style={{ ...fadeUp(0.42), margin: "22px 0 0", fontSize: 13 }}>
               Takes a minute&nbsp;&nbsp;·&nbsp;&nbsp;Private by design&nbsp;&nbsp;·&nbsp;&nbsp;Free while we build
             </p>
           </div>
         </section>
 
-        {/* ---------- Why buddy ---------- */}
-        <section id="why" className="lp-anchor px-6 pb-[56px] pt-1" aria-label="Why buddy">
-          <div className="container-lg grid-3" data-tour="why" style={{ gap: 22 }}>
-            {WHY.map(({ Icon, color, bg, tint, title, body }) => (
-              <article
-                key={title}
-                className="card-dark hoverable lp-card p-[30px]"
-                style={{ "--tint": tint } as CSSProperties}
-              >
-                <div className="mb-[18px] grid h-[46px] w-[46px] place-items-center rounded-[14px]" style={{ background: bg }}>
-                  <Icon size={22} strokeWidth={1.8} color={color} aria-hidden="true" />
-                </div>
-                <h3 className="font-display text-[21px] font-semibold tracking-[-0.4px]" style={{ margin: "0 0 8px" }}>
-                  {title}
-                </h3>
-                <p className="m-0 text-[15px] leading-[1.6] text-fog">{body}</p>
-              </article>
-            ))}
+        {/* ---------- WHY: the problem, with sourced figures ---------- */}
+        <section id="why" className="lp-anchor px-6 pb-[64px] pt-2" aria-labelledby="why-title">
+          <div className="container-lg" data-tour="why">
+            <p className="eyebrow" style={{ margin: "0 0 12px", color: LILAC }}>
+              THE PROBLEM
+            </p>
+            <h2
+              id="why-title"
+              className="h-display"
+              style={{ margin: "0 0 20px", maxWidth: 760, fontSize: "clamp(30px, 4vw, 44px)", lineHeight: 1.1 }}
+            >
+              The feeling arrives at the wrong hour.
+            </h2>
+            <p className="text-fog" style={{ margin: "0 0 15px", maxWidth: 680, fontSize: 16.5, lineHeight: 1.68 }}>
+              It's late, and the day is still sitting on your chest. You type "are you awake?" to a friend, then
+              delete it. It doesn't feel big enough to wake anyone for, and you don't want to be the one who keeps
+              bringing this up.
+            </p>
+            <p className="text-fog" style={{ margin: "0 0 26px", maxWidth: 680, fontSize: 16.5, lineHeight: 1.68 }}>
+              So you scroll until you sleep, and by morning it has faded without a trace. Weeks later you still
+              can't say if it was one bad night or a bad month, so it never quite seems worth mentioning.
+            </p>
+            <p className="font-semibold" style={{ margin: "0 0 18px", fontSize: 16.5, color: "#F7F3EA" }}>
+              You're far from alone in that.
+            </p>
+
+            <ul role="list" className="lp-stats">
+              {STATS.map((st) => (
+                <StatTile key={st.figure} stat={st} />
+              ))}
+            </ul>
+            <ul role="list" className="lp-stats lp-stats-2">
+              {STATS_MORE.map((st) => (
+                <StatTile key={st.figure} stat={st} />
+              ))}
+            </ul>
+
+            <p
+              className="h-display"
+              style={{ margin: "34px 0 0", fontSize: "clamp(22px, 2.6vw, 28px)", lineHeight: 1.2, color: "#F7F3EA" }}
+            >
+              One night on its own always looks small. buddy is built for that hour.
+            </p>
+            <p className="lp-care text-fog" style={{ margin: "12px 0 0", fontSize: 13, lineHeight: 1.6 }}>
+              buddy is not a substitute for professional care. In India, Tele MANAS is free and open 24x7 on{" "}
+              <a href="tel:14416">14416</a>.
+            </p>
+            <p className="lp-care text-fog" style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.6 }}>
+              Tele MANAS has taken more than 4.7 million calls since it opened in October 2022.{" "}
+              <a href={TELE_MANAS_COUNT_SOURCE} target="_blank" rel="noopener noreferrer">
+                Press Information Bureau, Government of India, Oct 2026
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>{" "}
+              (India, count as of October 2026)
+            </p>
+          </div>
+        </section>
+
+        {/* ---------- WHAT: the four things buddy does today ---------- */}
+        <section id="what" className="lp-anchor px-6 pb-[64px] pt-1" aria-labelledby="what-title">
+          <div className="container-lg" data-tour="what">
+            <p className="eyebrow text-center text-mint" style={{ margin: "0 0 12px" }}>
+              WHAT BUDDY IS
+            </p>
+            <h2
+              id="what-title"
+              className="h-display text-balance text-center"
+              style={{ margin: "0 auto 16px", maxWidth: 760, fontSize: "clamp(30px, 4vw, 44px)", lineHeight: 1.1 }}
+            >
+              Put it down tonight. See what your weeks add up to.
+            </h2>
+            <p className="text-center text-fog" style={{ margin: "0 auto 40px", maxWidth: 680, fontSize: 16.5, lineHeight: 1.65 }}>
+              buddy is a private companion and journal for the hard hours. Put a feeling down in one tap or a few
+              lines, talk it through with a buddy that listens and asks, and keep the feelings that fit. Over the
+              weeks they become a map, so you can see whether it was one bad night or a bad month, and decide for
+              yourself when it's worth telling someone.
+            </p>
+            <div className="lp-what-grid">
+              {WHAT_CARDS.map(({ Icon, color, bg, tint, moment, title, body }) => (
+                <article
+                  key={title}
+                  className="card-dark hoverable lp-card p-[28px]"
+                  style={{ "--tint": tint } as CSSProperties}
+                >
+                  <div className="mb-[18px] grid h-[46px] w-[46px] place-items-center rounded-[14px]" style={{ background: bg }}>
+                    <Icon size={22} strokeWidth={1.8} color={color} aria-hidden="true" />
+                  </div>
+                  <p className="font-medium text-fog" style={{ margin: "0 0 6px", fontSize: 12.5 }}>
+                    {moment}
+                  </p>
+                  <h3 className="font-display text-[20px] font-semibold tracking-[-0.4px]" style={{ margin: "0 0 8px", lineHeight: 1.22 }}>
+                    {title}
+                  </h3>
+                  <p className="m-0 text-[15px] leading-[1.6] text-fog">{body}</p>
+                </article>
+              ))}
+            </div>
+            <p className="text-center text-fog" style={{ margin: "22px 0 0", fontSize: 13.5 }}>
+              Built, and not yet open. Early access opens in waves.
+            </p>
           </div>
         </section>
 
@@ -306,13 +500,13 @@ export function Landing() {
               className="h-display text-center"
               style={{ margin: "0 auto 40px", maxWidth: 640, fontSize: "clamp(30px, 4vw, 44px)", lineHeight: 1.1 }}
             >
-              How a check-in goes.
+              How a night with buddy goes.
             </h2>
-            <div className="grid-3 relative" style={{ gap: 22 }}>
+            <div className="lp-how-grid relative">
               <div
                 className="lp-how-line absolute h-[2px]"
                 aria-hidden="true"
-                style={{ top: 26, left: "16%", right: "16%", background: `linear-gradient(90deg, ${MINT}, ${IRIS}, ${LILAC})`, opacity: 0.35 }}
+                style={{ top: 26, left: "12.5%", right: "12.5%", background: `linear-gradient(90deg, ${MINT}, ${IRIS}, ${LILAC}, ${MINT})`, opacity: 0.35 }}
               />
               {HOW.map((s) => (
                 <div key={s.n} className="relative text-center">
@@ -358,8 +552,8 @@ export function Landing() {
                 See the shape of your week.
               </h2>
               <p className="text-pretty text-[16px] leading-[1.65] text-fog" style={{ margin: "0 0 22px" }}>
-                Joy climbing since Tuesday. Anxiety easing after the demo. buddy turns the feelings you confirm into
-                threads you can follow, week by week.
+                Each feeling you keep becomes a thread. Three cards read it back in plain words: what was most
+                present, what shifted, and when you write most. One bad night or a bad month, you can see which.
               </p>
               <div className="flex flex-wrap gap-2" role="list" aria-label="Chart legend">
                 {LEGEND.map((l) => (
@@ -373,15 +567,14 @@ export function Landing() {
 
             <div className="card-dark relative p-[26px]" style={{ borderRadius: 24 }}>
               <div className="mb-[14px] flex items-center justify-between">
-                <span className="font-display text-[15px] font-semibold">This week</span>
-                <span className="text-[12px] text-dim">{weekRangeLabel()}</span>
+                <span className="font-display text-[15px] font-semibold">Example week</span>
               </div>
               <TeaserChart />
               <div
                 className="anim-float absolute right-[26px] top-[-16px] rounded-[12px] px-[14px] py-[9px] text-[12.5px] font-semibold text-mint"
                 style={{ background: NIGHT_3, border: "1px solid rgba(255,210,63,.5)", boxShadow: "0 8px 26px rgba(0,0,0,.4)" }}
               >
-                Joy rising since Tuesday
+                Example · Joy rising since Tuesday
               </div>
             </div>
           </div>
@@ -427,8 +620,9 @@ export function Landing() {
             <h2 id="companions-title" className="h-display" style={{ margin: "0 0 14px", fontSize: "clamp(30px, 4vw, 44px)" }}>
               Make your buddy yours.
             </h2>
-            <p className="text-[16px] leading-[1.6] text-fog" style={{ margin: "0 auto 36px", maxWidth: 520 }}>
-              Three personalities to start from. They all listen first. Switch whenever you feel like it.
+            <p className="text-[16px] leading-[1.6] text-fog" style={{ margin: "0 auto 36px", maxWidth: 560 }}>
+              Pick the one you'd like to talk to. Each has its own colours, all three listen first, and you can
+              switch whenever you like.
             </p>
             <div className="grid-3" style={{ gap: 22 }}>
               {COMPANIONS.map((c) => {
@@ -440,12 +634,12 @@ export function Landing() {
                     style={{ "--tint": tint } as CSSProperties}
                   >
                     <div className="mb-5 flex justify-center">
-                      <BuddyBlob size={96} colors={c.colors} speed={speed} aria-label={`${c.name}, ${c.trait}`} />
+                      <BuddyBlob size={96} colors={c.colors} speed={speed} aria-label={`${c.name}, ${COMPANION_LINE[c.id]}`} />
                     </div>
                     <h3 className="font-display text-[20px] font-semibold" style={{ margin: "0 0 4px" }}>
                       {c.name}
                     </h3>
-                    <p className="m-0 text-[14px] text-fog">{c.blurb}</p>
+                    <p className="m-0 text-[14px] text-fog">{COMPANION_LINE[c.id]}</p>
                   </article>
                 );
               })}
@@ -455,10 +649,43 @@ export function Landing() {
 
       </main>
 
-      <SiteFooter />
+      <SiteFooter
+        title="Put it down tonight."
+        blurb="Create your buddy and sign up with Google. We're opening access in waves and will email you the moment yours is ready. Free while we build."
+      />
 
       <GuidedTour steps={LANDING_TOUR} open={tour.open} tone="dark" onClose={tour.close} />
     </div>
+  );
+}
+
+/** One sourced figure: the number, one line, and a linked source under it. */
+function StatTile({ stat }: { stat: Stat }) {
+  return (
+    <li className="card-dark p-[26px]" aria-label={`${stat.figure} ${stat.line}`}>
+      <p
+        className="font-display text-gradient"
+        style={{
+          margin: "0 0 12px",
+          fontSize: stat.compact ? "clamp(26px, 2.5vw, 31px)" : "clamp(34px, 4vw, 46px)",
+          fontWeight: 700,
+          lineHeight: stat.compact ? 1.25 : 1,
+          letterSpacing: "-0.02em",
+          // The gradient is clipped to the text box, so keep the box tight.
+          display: "inline-block",
+        }}
+      >
+        {stat.figure}
+      </p>
+      <p className="m-0 text-[15px] leading-[1.6] text-fog">{stat.line}</p>
+      <p className="lp-source">
+        <a href={stat.href} target="_blank" rel="noopener noreferrer">
+          {stat.source}
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>{" "}
+        {stat.note}
+      </p>
+    </li>
   );
 }
 

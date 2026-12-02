@@ -21,38 +21,43 @@ const REPLAY_KEY = "buddy_tour_replay";
 export const LANDING_TOUR: TourStep[] = [
   {
     title: "New here? Take a quick look around.",
-    body: "Thirty seconds, six stops, and you can skip out at any point. buddy is a companion and a journal in one, and this is what that means.",
+    body: "A short look around, and you can skip out at any point. buddy is a private companion and a journal in one, and this is what that means.",
     cta: "Show me",
   },
   {
     target: "hero",
     title: "Someone to talk to, day or night.",
-    body: "Vent, think out loud, or write the day down. buddy listens, helps you make sense of it, and keeps every word private to you.",
+    body: "Put it down tonight, in one tap or a few lines, and see what your weeks add up to.",
   },
   {
     target: "why",
-    title: "Why people use it.",
-    body: "It is around at 3am when nobody else is. It is private to you, always. And it shows you how you have been, not just how you are today.",
+    title: "Why it exists.",
+    body: "The feeling arrives at the wrong hour, when the people you'd call are asleep. And one night on its own always looks small.",
+  },
+  {
+    target: "what",
+    title: "What buddy is.",
+    body: "A buddy that listens and asks, a tap that still counts, a map of your weeks, all private to your account.",
   },
   {
     target: "how",
-    title: "How it works.",
-    body: "Say what is going on. buddy picks up what you are feeling and asks something back. Each entry adds a thread to your map.",
+    title: "How a night goes.",
+    body: "Put it down, talk it through if you want, keep the feelings that fit, and watch them add up on your map.",
   },
   {
     target: "map",
     title: "Your emotion map.",
-    body: "Every feeling you confirm becomes a thread. Over a few weeks the threads make a shape, and the shape shows you patterns you would miss on your own.",
+    body: "Every feeling you keep becomes a thread. Over a few weeks the threads make a shape, so you can tell a bad night from a bad month.",
   },
   {
     target: "privacy",
     title: "Private by design.",
-    body: "Entries are tied to your account and nobody else can open them. Export everything or delete everything, any time, in one click.",
+    body: "Private to your account. No one else will read it. Export everything or delete your account, any time.",
   },
   {
     target: "companions",
     title: "Pick your buddy.",
-    body: "Sage, Sol or Ember. Three personalities to start from. They all listen first, and you can switch whenever you like.",
+    body: "Sage, Sol or Ember. Each has its own colours, and all three listen first.",
   },
   {
     target: "inside",
@@ -69,8 +74,8 @@ export const LANDING_TOUR: TourStep[] = [
 
 export const APP_TOUR: TourStep[] = [
   {
-    title: "Welcome in. Here is the lay of the land.",
-    body: "Five parts, one thing: somewhere to put it down, someone to say it to, and a way to see what it adds up to. Skip this any time.",
+    title: "Welcome in.",
+    body: "buddy is for the nights something won't settle and nobody's up. Put it down in one tap or a few lines, and over the weeks your map shows whether it was one bad night or a bad month. Skip this any time.",
     cta: "Show me",
   },
   {
@@ -96,7 +101,7 @@ export const APP_TOUR: TourStep[] = [
   {
     target: "nav-map",
     title: "Map",
-    body: "Every feeling you confirm becomes a thread. Which feeling was most present, what shifted, and quiet noticings you are free to take or leave.",
+    body: "The feelings you confirm become threads, your five strongest at a time. Which feeling was most present, what shifted, and quiet noticings you are free to take or leave.",
   },
   {
     target: "nav-reflector",
@@ -106,12 +111,12 @@ export const APP_TOUR: TourStep[] = [
   {
     target: "streak",
     title: "Coming back.",
-    body: "How many of the last seven days you showed up. It is a count, not a chain to break, and buddy will not guilt you about it.",
+    body: "How many of the last seven days you wrote, counted over a rolling week. Miss a day and nothing turns red.",
   },
   {
     target: "nav-settings",
     title: "Settings",
-    body: "Change your buddy, set a reminder, export everything or delete everything. It is all yours to take back, and you can replay this tour from here.",
+    body: "Change your buddy, export everything or delete everything. It is all yours to take back, and you can replay this tour from here.",
     cta: "Done",
   },
 ];

@@ -10,6 +10,7 @@ import type {
   AnalyzeResponse,
   AuthSuccess,
   CrisisCheckResponse,
+  CrisisResource,
   EntryCreate,
   EntryList,
   ExportPayload,
@@ -59,6 +60,19 @@ export class ApiError extends Error {
     this.status = status;
     this.detail = detail;
   }
+}
+
+/**
+ * The server stops a save when the text shows signs of danger (422 with
+ * `detail.code === "crisis_detected"`), even if the check on this side was
+ * skipped. Returns the helplines to show, or null for any other error.
+ */
+export function crisisResourcesFrom(err: unknown): CrisisResource[] | null {
+  if (!(err instanceof ApiError) || err.status !== 422) return null;
+  const detail = err.detail as { code?: unknown; resources?: unknown } | null;
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) return null;
+  if (detail.code !== "crisis_detected") return null;
+  return Array.isArray(detail.resources) ? (detail.resources as CrisisResource[]) : [];
 }
 
 /** Human-friendly message for any thrown error. */
@@ -134,8 +148,13 @@ export const authApi = {
   /** Issue a fresh verification code (rate-limited server-side). */
   resendCode: () => request<VerificationInfo>("/auth/resend-code", { method: "POST" }),
 
+  /** Emails a one-time link. The password stays as it is until the link is used. */
   forgotPassword: (email: string) =>
     request<ForgotPasswordResult>("/auth/forgot-password", json({ email }), false),
+
+  /** Set a new password with the token from a reset link. The link works once. */
+  resetPassword: (token: string, new_password: string) =>
+    request<{ ok: boolean }>("/auth/reset-password", json({ token, new_password }), false),
 
   changePassword: (current_password: string, new_password: string) =>
     request<{ ok: boolean }>("/auth/change-password", json({ current_password, new_password })),
@@ -197,13 +216,17 @@ export const crisisApi = {
 };
 
 export const reflectorApi = {
-  turn: (history: ReflectorMessage[], userInput: string, dominantEmotion?: string | null) =>
+  /**
+   * One Reflector turn. The history is sent only so the reply does not repeat
+   * itself; nothing in it is stored. The week's leaning is not sent: the mirror
+   * reads the message in front of it.
+   */
+  turn: (history: ReflectorMessage[], userInput: string) =>
     request<ReflectorApiResponse>(
       "/reflector",
       json({
         history: history.map((m) => ({ role: m.role, text: m.text })),
         user_input: userInput,
-        dominant_emotion: dominantEmotion ?? null,
       }),
       false,
     ),

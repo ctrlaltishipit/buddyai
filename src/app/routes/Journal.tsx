@@ -1,24 +1,39 @@
 /**
- * Journal (light) — write, let buddy notice, confirm, save.
+ * Journal (light): write, let buddy notice, keep the feelings that fit, save.
  *
- *   writing ─▶ checking (crisis) ─▶ analyzing (consent-gated) ─▶ confirming ─▶ saving ─▶ writing
+ *   writing ─▶ checking (crisis) ─▶ consent (first save only) ─▶ analyzing (only if they said yes)
+ *           ─▶ confirming ─▶ saving ─▶ writing
  *
- * Crisis-flagged text opens the global CrisisModal and is never analyzed or
- * saved. Every list/number below comes from the API; nothing is hardcoded.
+ * Rules this screen keeps:
+ *   - The crisis check runs first, before anything else reads the text. Flagged
+ *     text opens the global CrisisModal and is never analyzed or saved. The
+ *     server enforces the same on save, and that answer is handled here too.
+ *   - Nothing is analyzed until the person has been asked once, in plain words,
+ *     and said yes. The answer can be changed in Settings.
+ *   - Only the feelings the person ticked are sent. A suggestion they crossed
+ *     out is dropped here and never stored.
+ * Every list/number below comes from the API; nothing is hardcoded.
  */
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Mic, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { EmotionPill } from "../components/EmotionPill";
-import { analyzeApi, crisisApi, entriesApi, errorMessage, insightsApi } from "../lib/api";
+import { analyzeApi, crisisApi, crisisResourcesFrom, entriesApi, errorMessage } from "../lib/api";
 import { TEMPLATES, formatEntryStamp, templateById } from "../lib/constants";
 import { moodColor, moodDeep, moodLabel } from "../lib/mood-colors";
 import { useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
-import type { AnalyzeResponse, EmotionName, EmotionScore, JournalEntry, TemplateId } from "../lib/types";
+import type {
+  AnalyzeResponse,
+  CrisisResource,
+  EmotionName,
+  EmotionScore,
+  JournalEntry,
+  TemplateId,
+} from "../lib/types";
 
-type Stage = "writing" | "checking" | "analyzing" | "confirming" | "saving";
+type Stage = "writing" | "checking" | "consent" | "analyzing" | "confirming" | "saving";
 
 /** Feelings a person can add by hand — everything except "neutral". */
 const ADDABLE: EmotionName[] = [
@@ -49,6 +64,7 @@ const MANUAL_SCORE = 0.6;
 const SAVE_LABEL: Record<Stage, string> = {
   writing: "Save",
   checking: "Checking…",
+  consent: "Save",
   analyzing: "Listening…",
   confirming: "Save",
   saving: "Save",
@@ -85,7 +101,7 @@ function railFor(emotions: EmotionScore[]): string {
 }
 
 export function Journal() {
-  const { state, openCrisis, showToast, bumpEntries } = useStore();
+  const { state, openCrisis, showToast, bumpEntries, updateSettings } = useStore();
   const settings = state.settings;
   const reduceMotion = useReducedMotion();
 
@@ -98,6 +114,14 @@ export function Journal() {
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   /** Emotions the person added by hand ("Add another"). */
   const [manual, setManual] = useState<EmotionName[]>([]);
+  /** Helplines from the last crisis check, kept in case a later step flags the same text. */
+  const lastResources = useRef<CrisisResource[]>([]);
+  /** Which answer to the one-time question is being saved, if any. */
+  const [answering, setAnswering] = useState<"yes" | "no" | null>(null);
+  /** Moves focus to the question when it appears, so it is read out and not missed. */
+  const focusOnMount = useCallback((el: HTMLElement | null) => {
+    el?.focus();
+  }, []);
   /** Set by "Back to writing"; the textarea focuses itself when it remounts (after the stage transition). */
   const wantsFocus = useRef(false);
   const textareaRef = (el: HTMLTextAreaElement | null) => {
@@ -136,27 +160,19 @@ export function Journal() {
     setManual([]);
   };
 
-  // ---------- Save: crisis check → (analysis) → confirm ----------
-  const handleSave = async () => {
-    if (isBlank || busy) return;
-    setStage("checking");
+  /** Suggestions are off, or not answered yet: the person names feelings themselves. */
+  const confirmWithoutSuggestions = () => {
+    resetSuggestions();
+    setStage("confirming");
+  };
+
+  /** Ask the server for feeling suggestions. Only ever called after a clear yes. */
+  const runAnalysis = async () => {
+    setStage("analyzing");
     try {
-      const check = await crisisApi.check(trimmed, settings?.region ?? "IN");
-      if (check.flagged) {
-        // Crisis text is never analyzed or saved. Keep what they wrote.
-        openCrisis(check.resources, check.matched_phrase);
-        setStage("writing");
-        return;
-      }
-      if (!settings?.consent_nlp) {
-        resetSuggestions();
-        setStage("confirming");
-        return;
-      }
-      setStage("analyzing");
       const result = await analyzeApi.analyze(trimmed);
       if (result.is_crisis_flagged) {
-        openCrisis(check.resources, check.matched_phrase);
+        openCrisis(lastResources.current, null);
         setStage("writing");
         return;
       }
@@ -168,6 +184,52 @@ export function Journal() {
       showToast(errorMessage(err));
       setStage("writing");
     }
+  };
+
+  // ---------- Save: crisis check → (one-time question) → (analysis) → confirm ----------
+  const handleSave = async () => {
+    if (isBlank || busy) return;
+    setStage("checking");
+    try {
+      const check = await crisisApi.check(trimmed, settings?.region ?? "IN");
+      lastResources.current = check.resources;
+      if (check.flagged) {
+        // Crisis text is never analyzed or saved. Keep what they wrote.
+        openCrisis(check.resources, check.matched_phrase);
+        setStage("writing");
+        return;
+      }
+    } catch (err) {
+      showToast(errorMessage(err));
+      setStage("writing");
+      return;
+    }
+    if (!settings?.analysis_asked) {
+      // First save: ask before anything reads the entry for feelings.
+      setStage("consent");
+      return;
+    }
+    if (!settings.consent_nlp) {
+      confirmWithoutSuggestions();
+      return;
+    }
+    await runAnalysis();
+  };
+
+  /** The one-time answer to "Want buddy to suggest feelings?". Saved before anything is analyzed. */
+  const answerConsent = async (yes: boolean) => {
+    if (answering) return;
+    setAnswering(yes ? "yes" : "no");
+    try {
+      await updateSettings({ consent_nlp: yes, analysis_asked: true });
+    } catch (err) {
+      showToast(errorMessage(err, "Couldn't save your choice. Try again."));
+      setAnswering(null);
+      return;
+    }
+    setAnswering(null);
+    if (yes) await runAnalysis();
+    else confirmWithoutSuggestions();
   };
 
   const toggleSuggested = (name: string) => {
@@ -197,29 +259,33 @@ export function Journal() {
   // ---------- Confirm: create the entry ----------
   const handleConfirm = async () => {
     if (stage === "saving") return;
-    let emotions: EmotionScore[] = [
-      ...suggested.map<EmotionScore>((e) => ({ ...e, confirmed: picked.has(e.emotion), source: "ai" })),
+    // Only what the person ticked is sent. A crossed-out suggestion stops here.
+    const emotions: EmotionScore[] = [
+      ...suggested
+        .filter((e) => picked.has(e.emotion))
+        .map<EmotionScore>((e) => ({ ...e, confirmed: true, source: "ai" })),
       ...manual.map<EmotionScore>((m) => ({ emotion: m, score: MANUAL_SCORE, confirmed: true, source: "user" })),
-    ];
-    // Backend cap: drop un-ticked suggestions first, then trim.
-    if (emotions.length > MAX_EMOTIONS) emotions = emotions.filter((e) => e.confirmed);
-    if (emotions.length > MAX_EMOTIONS) emotions = emotions.slice(0, MAX_EMOTIONS);
+    ].slice(0, MAX_EMOTIONS);
 
     setStage("saving");
     try {
       await entriesApi.create({ text: trimmed, template, emotions });
       bumpEntries();
-      let streak: number | null = null;
-      try {
-        streak = (await insightsApi.summary()).streak_days;
-      } catch {
-        /* the entry is saved; the streak line is a bonus */
-      }
-      showToast(streak === null ? "Saved. Nice noticing." : `Saved. Nice noticing. Day ${streak + 1} starts tomorrow.`);
+      // No streak talk here: a count that could "break" has no place after a hard night.
+      showToast(emotions.length > 0 ? "Saved. It's on your map." : "Saved.");
       setText(scaffold);
       resetSuggestions();
       setStage("writing");
     } catch (err) {
+      const resources = crisisResourcesFrom(err);
+      if (resources) {
+        // The server stopped the save: same rule as the check above. Nothing was
+        // analyzed or stored, and what they wrote stays in the editor.
+        openCrisis(resources, null);
+        resetSuggestions();
+        setStage("writing");
+        return;
+      }
       showToast(errorMessage(err));
       setStage("confirming");
     }
@@ -305,7 +371,66 @@ export function Journal() {
       </p>
 
       <AnimatePresence mode="wait" initial={false}>
-        {stage === "confirming" || stage === "saving" ? (
+        {stage === "consent" ? (
+          <motion.section
+            key="consent"
+            initial={enter}
+            animate={{ opacity: 1, y: 0 }}
+            exit={exit}
+            transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+            aria-labelledby="journal-consent-title"
+          >
+            <div className="card-light" style={{ padding: 24 }}>
+              <h2
+                id="journal-consent-title"
+                ref={focusOnMount}
+                tabIndex={-1}
+                className="font-display m-0 outline-none"
+                style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}
+              >
+                Want buddy to suggest feelings?
+              </h2>
+              <p className="m-0 text-app-sub" style={{ fontSize: 15, lineHeight: 1.6, marginBottom: 20, maxWidth: 560 }}>
+                To suggest feelings, buddy reads this entry on its server and looks for feeling words. It keeps a few key
+                words with each entry for your map. You can change this any time in Settings.
+              </p>
+              {/* Two equal buttons: this is a real choice, so neither answer is dressed up as the default. */}
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn btn-soft"
+                  style={{ padding: "12px 22px", minHeight: 44 }}
+                  disabled={answering !== null}
+                  aria-busy={answering === "yes"}
+                  onClick={() => void answerConsent(true)}
+                >
+                  {answering === "yes" && <span className="spinner" aria-hidden="true" style={{ width: 14, height: 14 }} />}
+                  Yes, suggest feelings
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-soft"
+                  style={{ padding: "12px 22px", minHeight: 44 }}
+                  disabled={answering !== null}
+                  aria-busy={answering === "no"}
+                  onClick={() => void answerConsent(false)}
+                >
+                  {answering === "no" && <span className="spinner" aria-hidden="true" style={{ width: 14, height: 14 }} />}
+                  I'll name them myself
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn-link"
+                style={{ minHeight: 44, marginTop: 6 }}
+                disabled={answering !== null}
+                onClick={backToWriting}
+              >
+                Back to writing
+              </button>
+            </div>
+          </motion.section>
+        ) : stage === "confirming" || stage === "saving" ? (
           <motion.section
             key="confirming"
             initial={enter}
@@ -340,8 +465,10 @@ export function Journal() {
                     I'm noticing a little {joinMoods(suggested.map((e) => e.emotion))} in what you wrote. Does that fit, or
                     should I let it go?
                   </>
+                ) : analysis ? (
+                  <>I couldn't quite read a feeling in this. Pick any that fit, or save it as it is.</>
                 ) : (
-                  <>I couldn't quite read a feeling in this. Pick any that fit, or save it as-is.</>
+                  <>Which feelings fit this? Pick any that do, or save it as it is.</>
                 )}
               </p>
 
@@ -514,7 +641,7 @@ export function Journal() {
           </ul>
         ) : earlier.data && earlier.data.items.length === 0 ? (
           <div className="card-light text-center" style={{ padding: "28px 20px" }}>
-            <p className="m-0 text-[15px] text-app-sub">Nothing saved yet.</p>
+            <p className="m-0 text-[15px] text-app-sub">Nothing saved yet. One line is enough to start your map.</p>
           </div>
         ) : earlier.data ? (
           <ul className="m-0 p-0 list-none flex flex-col gap-3">

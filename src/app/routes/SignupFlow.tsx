@@ -25,6 +25,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, Eye, EyeOff, Pencil } from "lucide-react";
 import clsx from "clsx";
 import { BuddyBlob } from "../components/BuddyBlob";
+import { CareLine } from "../components/CareLine";
 import { FieldDark, LockIcon, MailIcon, UserIcon } from "../components/FieldDark";
 import { ApiError, authApi, errorMessage } from "../lib/api";
 import { useStore } from "../lib/store";
@@ -44,6 +45,7 @@ import type {
   AuthSuccess,
   CompanionId,
   OnboardingStep,
+  Region,
   Session,
   SettingsPatch,
   VerificationInfo,
@@ -346,8 +348,15 @@ function CreateStep({ onSignedUp }: { onSignedUp: (auth: AuthSuccess) => void })
       </form>
 
       <p style={{ margin: "20px 0 0", fontSize: 12, color: "#7D766B", textAlign: "center", lineHeight: 1.6 }}>
-        By continuing you agree to our <span style={{ color: "#B9B1A3", fontWeight: 600 }}>Terms</span> &amp;{" "}
-        <span style={{ color: "#B9B1A3", fontWeight: 600 }}>Privacy Policy</span>.
+        By continuing you agree to our{" "}
+        <Link to="/terms" style={{ color: "#B9B1A3", fontWeight: 600 }}>
+          Terms
+        </Link>{" "}
+        &amp;{" "}
+        <Link to="/privacy" style={{ color: "#B9B1A3", fontWeight: 600 }}>
+          Privacy Policy
+        </Link>
+        .
       </p>
     </>
   );
@@ -587,8 +596,24 @@ function VerifyStep({
 
 // ---------- Step 3: name ----------
 
-function NameStep({ initial, onDone }: { initial: string; onDone: () => void }) {
+/** Asked at sign-up so the crisis screen shows the right helplines from the first entry. */
+const REGION_CHOICES: Array<[Region, string]> = [
+  ["IN", "India"],
+  ["US", "United States"],
+  ["OTHER", "Somewhere else"],
+];
+
+function NameStep({
+  initial,
+  initialRegion,
+  onDone,
+}: {
+  initial: string;
+  initialRegion: Region;
+  onDone: () => void;
+}) {
   const [name, setName] = useState(initial);
+  const [region, setRegion] = useState<Region>(initialRegion);
   const { pending, error, setError, save } = useSaveSettings();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -602,7 +627,7 @@ function NameStep({ initial, onDone }: { initial: string; onDone: () => void }) 
       setError(`Keep it under ${MAX_NAME} characters.`);
       return;
     }
-    void save({ display_name: v, onboarding_step: "companion" }, onDone);
+    void save({ display_name: v, region, onboarding_step: "companion" }, onDone);
   }
 
   return (
@@ -626,6 +651,39 @@ function NameStep({ initial, onDone }: { initial: string; onDone: () => void }) 
         error={error}
         style={{ fontSize: 16 }}
       />
+      <fieldset style={{ border: "none", padding: 0, margin: "24px 0 0" }}>
+        <legend className="field-label" style={{ marginBottom: 8 }}>
+          Where are you?
+        </legend>
+        <div className="flex flex-wrap" style={{ gap: 8 }}>
+          {REGION_CHOICES.map(([id, label]) => {
+            const on = region === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setRegion(id)}
+                style={{
+                  minHeight: 44,
+                  padding: "0 16px",
+                  borderRadius: 999,
+                  font: "600 14px var(--font-sans)",
+                  cursor: "pointer",
+                  color: on ? "#1A1206" : "#F7F3EA",
+                  background: on ? GRAD : "rgba(255,255,255,.05)",
+                  border: on ? "none" : "1px solid rgba(255,255,255,.12)",
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <p style={{ margin: "8px 0 0", fontSize: 13, color: "#B9B1A3", lineHeight: 1.5 }}>
+          So buddy shows the right helplines if you ever need them.
+        </p>
+      </fieldset>
       <button type="submit" className="btn btn-grad btn-block" style={{ marginTop: 24 }} disabled={pending} aria-busy={pending}>
         {pending && <Spinner />}
         Continue
@@ -753,7 +811,7 @@ function GoalsStep({ initial, onDone }: { initial: string[]; onDone: () => void 
   return (
     <>
       <Heading>What's on your mind lately?</Heading>
-      <Sub mb={28}>Pick a few. buddy tailors your daily prompts around them.</Sub>
+      <Sub mb={28}>Pick a few, or skip. They help us decide which prompts to build next.</Sub>
       <div className="flex flex-wrap" style={{ gap: 11 }}>
         {TOPICS.map((t) => {
           const sel = topics.includes(t.label);
@@ -867,8 +925,8 @@ function ReminderStep({
 
   return (
     <>
-      <Heading>A gentle daily nudge.</Heading>
-      <Sub mb={26}>One mindful moment a day. Never a nag.</Sub>
+      <Heading>Reminders are coming soon.</Heading>
+      <Sub mb={26}>Pick a time now if you like. Nothing is sent yet. We'll tell you when reminders start.</Sub>
 
       <div
         style={{
@@ -993,7 +1051,7 @@ function ReminderStep({
         onClick={onTurnOn}
       >
         {pending && which === "on" ? <Spinner /> : <BellSvg />}
-        Turn on reminders
+        Keep this time for later
       </button>
       <button
         type="button"
@@ -1014,7 +1072,7 @@ function ReminderStep({
         onClick={onLater}
       >
         {pending && which === "later" && <Spinner />}
-        Maybe later
+        Skip for now
       </button>
     </>
   );
@@ -1044,7 +1102,8 @@ function DoneStep({ name, companion, onEnter }: { name: string; companion: Compa
         You're all set, {name}!
       </Heading>
       <p style={{ margin: "0 auto", maxWidth: 320, fontSize: 15.5, color: "#B9B1A3", lineHeight: 1.6 }}>
-        {companion.name} is ready when you are. Let's write your first entry together.
+        {companion.name} is ready when you are. When something from the day won't settle, put it down here. One
+        tap or one line is enough.
       </p>
       {error && (
         <p className="form-error" role="alert">
@@ -1175,7 +1234,13 @@ export function SignupFlow() {
       );
       break;
     case "name":
-      content = <NameStep initial={settings?.display_name ?? ""} onDone={() => setLocalStep("companion")} />;
+      content = (
+        <NameStep
+          initial={settings?.display_name ?? ""}
+          initialRegion={settings?.region ?? "IN"}
+          onDone={() => setLocalStep("companion")}
+        />
+      );
       break;
     case "companion":
       content = (
@@ -1278,6 +1343,7 @@ export function SignupFlow() {
               {content}
             </motion.div>
           )}
+          <CareLine tone="dark" region={settings?.region} className="text-center" />
         </div>
       </div>
 

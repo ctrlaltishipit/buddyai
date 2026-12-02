@@ -1,12 +1,12 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { useEffect, type ReactNode } from "react";
-import { trackPageView } from "./lib/analytics";
+import { setAnalyticsEnabled, trackPageView } from "./lib/analytics";
 import { applyRouteMeta } from "./lib/seo";
 import { BuddyBlob } from "./components/BuddyBlob";
 import { CrisisModal } from "./components/CrisisModal";
 import { useStore } from "./lib/store";
 import { AppShell } from "./routes/AppShell";
-import { Auth } from "./routes/Auth";
+import { Auth, ResetPassword } from "./routes/Auth";
 import { EmotionMap } from "./routes/EmotionMap";
 import { Home } from "./routes/Home";
 import { Journal } from "./routes/Journal";
@@ -84,15 +84,32 @@ function ToastHost() {
 }
 
 /**
+ * Screens that are never measured: the signed-in app, sign-in and the reset
+ * link (whose address carries a one-time token), and the sign-up wizard once
+ * the app is open. Settings tells people buddy stores no analytics about what
+ * they do in the app, so nothing here may reach Google Analytics.
+ * While the app is closed, /signup is the public early-access page and stays
+ * measured like the rest of the site.
+ */
+function isPrivatePath(pathname: string): boolean {
+  if (pathname === "/app" || pathname.startsWith("/app/")) return true;
+  if (pathname === "/auth" || pathname.startsWith("/auth/")) return true;
+  return APP_ENABLED && pathname === "/signup";
+}
+
+/**
  * On every route change: set the page's title/description/canonical/robots for
- * crawlers, then send one GA page view (SPA navigations are invisible to gtag,
- * and it reads document.title, so the meta update has to come first).
+ * crawlers, then send one GA page view for public pages (SPA navigations are
+ * invisible to gtag, and it reads document.title, so the meta update has to
+ * come first).
  */
 function usePageViews() {
   const { pathname } = useLocation();
   useEffect(() => {
     applyRouteMeta(pathname);
-    trackPageView(pathname);
+    const isPublic = !isPrivatePath(pathname);
+    setAnalyticsEnabled(isPublic);
+    if (isPublic) trackPageView(pathname);
   }, [pathname]);
 }
 
@@ -120,6 +137,10 @@ export default function App() {
               <Navigate to="/" replace />
             )
           }
+        />
+        <Route
+          path="/auth/reset"
+          element={APP_ENABLED ? <ResetPassword /> : <Navigate to="/" replace />}
         />
         <Route
           path="/signup"

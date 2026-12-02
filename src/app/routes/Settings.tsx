@@ -2,7 +2,7 @@
  * Settings — the light app's "quiet controls" screen.
  *
  * Account · Profile · Reminders · What buddy stores · Time-off   (left)
- * Region · Reflector tone · Consents · Change password · Danger  (right)
+ * Region · Reflector tone (coming soon) · Consents · Change password · Danger  (right)
  *
  * Every settings change goes through store.updateSettings(patch), which is
  * optimistic (UI updates instantly, reverts on failure). Success/failure is
@@ -22,12 +22,11 @@ import type { Region, SettingsPatch, Tone, UserPublic, UserSettings } from "../l
 // ---------- Vocabulary (copy verbatim from the reference) ----------
 
 type Save = (patch: SettingsPatch) => Promise<void>;
-type ConsentKey = "consent_nlp" | "consent_voice" | "consent_crash";
 
 const REGIONS: Array<[Region, string]> = [
   ["IN", "India"],
   ["US", "United States"],
-  ["OTHER", "Other"],
+  ["OTHER", "Somewhere else"],
 ];
 
 const TONES: Array<[Tone, string]> = [
@@ -36,29 +35,28 @@ const TONES: Array<[Tone, string]> = [
   ["brief", "Brief"],
 ];
 
-const CONSENTS: Array<{ key: ConsentKey; title: string; desc: string }> = [
-  {
-    key: "consent_nlp",
-    title: "Send entry text for analysis",
-    desc: "Required for emotion suggestions on web. Text is never stored by the analyzer.",
-  },
-  {
-    key: "consent_voice",
-    title: "Cloud voice transcription",
-    desc: "Off by default. Uses an encrypted, delete-after API.",
-  },
-  {
-    key: "consent_crash",
-    title: "Crash diagnostics",
-    desc: "Sends app-level errors only. Never journal content.",
-  },
-];
+/**
+ * Only the choice buddy actually acts on. Voice and crash reporting are not
+ * built, so they have no switch: a switch for something that does not exist
+ * would promise a choice the person does not have.
+ */
+const ANALYSIS_CONSENT = {
+  title: "Feeling suggestions",
+  desc: "Lets buddy suggest feelings from your words, and keeps a few key words with each entry for your map. Off means you name feelings yourself. Every entry is still checked for signs of danger first.",
+};
 
+/**
+ * Must stay true against GET /me/export. Usage counts are not collected, so
+ * line 3 does not mention them; add them here only once they exist and are
+ * in the export and the privacy policy.
+ */
 const STORED_LINES = [
-  "Your account: email and a password hash. Never the password itself.",
-  "Your journal: entries, the feelings you confirmed, and your settings, scoped to your account only.",
-  "Reflector chats: kept in this browser session only, never saved to the server.",
-  "Never collected: voice audio, location, contacts, anything you didn't type into buddy.",
+  "Your account: your email and a password hash. Never the password itself.",
+  "Your journal: every entry, the feelings you ticked, and the key words and mood scores buddy works out from each entry when feeling suggestions are on.",
+  "Your settings. Never a record of which screens you open.",
+  "Reflector chats: each message goes to buddy's server only to check it and write a reply. The conversation is never saved, and it's gone when you close the tab.",
+  "Never asked for: your voice or your contacts.",
+  "The early-access list is kept separately from this account. Deleting your account here doesn't remove you from it.",
 ];
 
 const NAME_MAX = 40;
@@ -137,7 +135,7 @@ export function Settings() {
             <TimeOffCard />
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            <Card title="Region" sub="Used to show the right crisis hotlines.">
+            <Card title="Region" sub="So buddy shows the right helplines if you ever need them.">
               <ChipGroup
                 label="Region"
                 options={REGIONS}
@@ -145,8 +143,14 @@ export function Settings() {
                 onPick={(region) => save({ region })}
               />
             </Card>
-            <Card title="Reflector tone">
-              <ChipGroup label="Reflector tone" options={TONES} value={settings.tone} onPick={(tone) => save({ tone })} />
+            <Card title="Reflector tone" soon sub="The Reflector's replies are the same in every tone for now.">
+              <ChipGroup
+                label="Reflector tone"
+                options={TONES}
+                value={settings.tone}
+                onPick={(tone) => save({ tone })}
+                disabled
+              />
             </Card>
             <ConsentsCard settings={settings} save={save} />
             <PasswordCard email={user.email} showToast={showToast} />
@@ -162,9 +166,22 @@ export default Settings;
 
 // ---------- Building blocks ----------
 
+/** Marks a card whose feature is not built yet. Plain text, never a button. */
+function SoonChip() {
+  return (
+    <span
+      className="chip-light shrink-0"
+      style={{ cursor: "default", padding: "3px 10px", fontSize: 11.5, minHeight: 0, marginLeft: 8, verticalAlign: 2 }}
+    >
+      Coming soon
+    </span>
+  );
+}
+
 function Card({
   title,
   sub,
+  soon,
   titleColor,
   titleGap = 14,
   children,
@@ -173,6 +190,8 @@ function Card({
 }: {
   title?: string;
   sub?: string;
+  /** Show a "Coming soon" chip after the title. */
+  soon?: boolean;
   titleColor?: string;
   /** Space under the h2 when there is no sub line. */
   titleGap?: number;
@@ -190,6 +209,7 @@ function Card({
           style={{ margin: `0 0 ${sub ? 4 : titleGap}px`, fontWeight: 600, fontSize: 17, color: titleColor }}
         >
           {title}
+          {soon && <SoonChip />}
         </h2>
       )}
       {sub && (
@@ -264,14 +284,16 @@ function ChipGroup<T extends string>({
   options,
   value,
   onPick,
+  disabled,
 }: {
   label: string;
   options: Array<[T, string]>;
   value: T;
   onPick: (v: T) => void;
+  disabled?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={label} style={disabled ? { opacity: 0.55 } : undefined}>
       {options.map(([id, text]) => {
         const active = id === value;
         return (
@@ -281,8 +303,10 @@ function ChipGroup<T extends string>({
             className="chip-light"
             data-active={active ? "true" : "false"}
             aria-pressed={active}
+            disabled={disabled}
+            style={disabled ? { cursor: "not-allowed" } : undefined}
             onClick={() => {
-              if (!active) onPick(id);
+              if (!active && !disabled) onPick(id);
             }}
           >
             {text}
@@ -503,10 +527,10 @@ function RemindersCard({ settings, save }: { settings: UserSettings; save: Save 
   };
 
   return (
-    <Card title="Reminders" titleGap={4}>
+    <Card title="Reminders" titleGap={4} soon>
       <SwitchRow
         title="Daily reminder"
-        desc="One gentle check-in a day, on the days you choose."
+        desc="One gentle check-in a day, on the days you choose. Nothing is sent yet. We'll tell you when reminders start."
         checked={settings.reminders_enabled}
         onChange={(v) => save({ reminders_enabled: v })}
       />
@@ -573,7 +597,7 @@ function RemindersCard({ settings, save }: { settings: UserSettings; save: Save 
 
 function StoredCard() {
   return (
-    <Card title="What buddy stores about you" sub="A receipt, not a disclaimer.">
+    <Card title="What buddy stores about you" sub="Everything buddy keeps, in plain words.">
       <ul className="m-0 flex list-none flex-col gap-[9px] p-0 text-[13.5px] leading-[1.55] text-app-text">
         {STORED_LINES.map((line) => (
           <li key={line} className="flex gap-[9px]">
@@ -593,7 +617,7 @@ function TimeOffCard() {
     <section className="card-light flex items-start gap-3" style={{ padding: 24 }}>
       <Moon size={17} strokeWidth={1.7} aria-hidden="true" className="shrink-0" style={{ marginTop: 2, color: "var(--color-app-sub)" }} />
       <p className="m-0 text-[13.5px] leading-[1.6] text-app-sub">
-        <span className="font-bold text-app-ink">Time-off mode</span> pauses all reminders. Coming in v1.1.
+        <span className="font-bold text-app-ink">Time-off mode</span>, to pause reminders for a while, is coming soon.
       </p>
     </section>
   );
@@ -604,16 +628,13 @@ function TimeOffCard() {
 function ConsentsCard({ settings, save }: { settings: UserSettings; save: Save }) {
   return (
     <Card title="Consents" titleGap={8}>
-      {CONSENTS.map((c) => (
-        <SwitchRow
-          key={c.key}
-          title={c.title}
-          desc={c.desc}
-          checked={settings[c.key]}
-          onChange={(v) => save({ [c.key]: v })}
-          divider
-        />
-      ))}
+      {/* On only when they were asked and said yes: a default nobody saw is not consent. */}
+      <SwitchRow
+        title={ANALYSIS_CONSENT.title}
+        desc={ANALYSIS_CONSENT.desc}
+        checked={settings.consent_nlp && settings.analysis_asked}
+        onChange={(v) => save({ consent_nlp: v, analysis_asked: true })}
+      />
     </Card>
   );
 }

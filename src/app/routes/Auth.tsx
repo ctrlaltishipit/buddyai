@@ -7,11 +7,15 @@
  *         unfinished.
  * Forgot: authApi.forgotPassword → always the same "if an account exists…"
  *         message, so the screen never reveals which emails are registered.
+ *         The email carries a one-time link to /auth/reset; the password does
+ *         not change until that link is used.
+ * Reset:  <ResetPassword /> at /auth/reset?token=… sets the new password.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
+import { CareLine } from "../components/CareLine";
 import { FieldDark, LockIcon, MailIcon } from "../components/FieldDark";
 import { Logo } from "../components/Logo";
 import { ApiError, authApi, errorMessage } from "../lib/api";
@@ -22,7 +26,8 @@ type Mode = "login" | "forgot";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
 /** Mirrors the backend's default so the copy is identical even if the body is empty. */
-const FORGOT_FALLBACK = "If an account exists for that email, we've sent it a new password.";
+const FORGOT_FALLBACK =
+  "If an account exists for that email, we've sent it a link to set a new password. It works for 30 minutes.";
 
 function validateEmail(value: string): string | null {
   const v = value.trim();
@@ -142,11 +147,12 @@ export function Auth() {
   );
 
   const privacyFooter = (
-    <p className="m-0 text-center text-[12px] text-dim" style={{ marginTop: 34, lineHeight: 1.6 }}>
-      buddy stores your email, a password hash, and the entries you choose to save.
-      <br />
-      Nobody but you can read them.
-    </p>
+    <div className="flex flex-col gap-2 text-center" style={{ marginTop: 34 }}>
+      <p className="m-0 text-[12px] text-fog" style={{ lineHeight: 1.6 }}>
+        Your entries are private to your account. No one else will read them.
+      </p>
+      <CareLine tone="dark" />
+    </div>
   );
 
   const loginView = (
@@ -257,7 +263,7 @@ export function Auth() {
         Forgot your password?
       </h1>
       <p className="m-0 text-[15.5px] text-fog" style={{ marginBottom: 32 }}>
-        We'll email you a temporary one.
+        We'll email you a link to set a new one.
       </p>
 
       {sentMessage ? (
@@ -286,8 +292,8 @@ export function Auth() {
             <div>
               <p className="m-0 text-[15px] font-semibold">{sentMessage}</p>
               <p className="m-0 text-[13px] text-dim" style={{ marginTop: 6, lineHeight: 1.6 }}>
-                It can take a minute to arrive. Check spam if you don't see it. Sign in with the temporary
-                password, then change it in Settings.
+                It can take a minute to arrive. Check spam if you don't see it. Your password stays the
+                same until you use the link.
               </p>
             </div>
           </div>
@@ -302,7 +308,7 @@ export function Auth() {
                   <span className="spinner" aria-hidden="true" /> Sending…
                 </>
               ) : (
-                "Send me a new password"
+                "Send me a reset link"
               )}
             </button>
             {formError && (
@@ -383,12 +389,150 @@ export function Auth() {
               className="font-display"
               style={{ fontWeight: 600, fontSize: 21, letterSpacing: -0.3, marginBottom: 8 }}
             >
-              Everything you write stays yours.
+              Private to your account.
             </div>
             <div className="text-[14px] text-fog" style={{ lineHeight: 1.6 }}>
-              Your account, your entries, your eyes only.
+              No one else will read what you write here.
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * /auth/reset?token=… — set a new password from the one-time emailed link.
+ *
+ * The token is read once and then removed from the address bar, so it does
+ * not linger in history or get shared by copying the URL. The server checks
+ * it: unknown, used or older than 30 minutes all get the same message.
+ */
+export function ResetPassword() {
+  const navigate = useNavigate();
+  const tokenRef = useRef<string | null>(null);
+  if (tokenRef.current === null && typeof window !== "undefined") {
+    tokenRef.current = new URLSearchParams(window.location.search).get("token") ?? "";
+  }
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
+  const fieldRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(window.history.state, "", "/auth/reset");
+    fieldRef.current?.focus();
+  }, []);
+
+  const token = tokenRef.current ?? "";
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    if (password.length < MIN_PASSWORD) {
+      setError(`At least ${MIN_PASSWORD} characters.`);
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      await authApi.resetPassword(token, password);
+      setDone(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="surface-dark grid min-h-[100dvh] place-items-center p-6">
+      <div className="anim-fade-up w-full max-w-[400px]" style={{ animationDuration: ".45s" }}>
+        <div style={{ marginBottom: 34 }}>
+          <Logo tone="dark" />
+        </div>
+        <h1 className="h-display" style={{ fontSize: 34, marginBottom: 8 }}>
+          Set a new password.
+        </h1>
+
+        {done ? (
+          <div role="status" aria-live="polite">
+            <p className="m-0 text-[15.5px] text-fog" style={{ marginBottom: 24 }}>
+              Password updated. Sign in with your new one.
+            </p>
+            <button type="button" className="btn btn-grad btn-block" onClick={() => navigate("/auth", { replace: true })}>
+              Go to sign in
+            </button>
+          </div>
+        ) : !token ? (
+          <div role="alert">
+            <p className="m-0 text-[15.5px] text-fog" style={{ marginBottom: 24 }}>
+              This link has expired or was already used. Ask for a new one.
+            </p>
+            <Link to="/auth" className="btn btn-grad btn-block" style={{ textDecoration: "none" }}>
+              Back to sign in
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} noValidate aria-busy={pending} className="flex flex-col gap-4" style={{ marginTop: 24 }}>
+            <FieldDark
+              ref={fieldRef}
+              id="reset-password"
+              name="new-password"
+              label="New password"
+              icon={<LockIcon />}
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError(null);
+              }}
+              error={error}
+              trailing={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="grid shrink-0 place-items-center hover:text-fog"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    marginRight: -12,
+                    background: "none",
+                    border: "none",
+                    borderRadius: 10,
+                    color: "var(--color-dim)",
+                    cursor: "pointer",
+                  }}
+                >
+                  {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
+              }
+            />
+            <button type="submit" className="btn btn-grad btn-block" disabled={pending} style={{ marginTop: 6 }}>
+              {pending ? (
+                <>
+                  <span className="spinner" aria-hidden="true" /> Saving…
+                </>
+              ) : (
+                "Set new password"
+              )}
+            </button>
+            {error && error !== `At least ${MIN_PASSWORD} characters.` && (
+              <Link to="/auth" className="text-center text-[14px] text-fog hover:underline">
+                Back to sign in
+              </Link>
+            )}
+          </form>
+        )}
+
+        <div style={{ marginTop: 34 }}>
+          <CareLine tone="dark" />
         </div>
       </div>
     </div>

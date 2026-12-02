@@ -8,8 +8,9 @@
  * entry is created/edited/deleted (state.entriesVersion).
  */
 import type { CSSProperties, ReactNode } from "react";
-import { Link, Outlet, useMatch, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import { BookOpen, House, LogOut, MessageCircle, Settings, Waves, type LucideIcon } from "lucide-react";
+import { CareLine } from "../components/CareLine";
 import { GuidedTour } from "../components/GuidedTour";
 import { Logo } from "../components/Logo";
 import { insightsApi } from "../lib/api";
@@ -67,11 +68,15 @@ const STREAK_CARD: CSSProperties = {
 
 function StreakCard({
   days,
+  daysLast7,
   loading,
   error,
   onRetry,
 }: {
+  /** Days written in the rolling last 7 (not a run that can break). */
   days: number | null;
+  /** One flag per day, oldest first, today last. */
+  daysLast7: boolean[] | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -97,7 +102,7 @@ function StreakCard({
     return (
       <div style={STREAK_CARD} role="status">
         <div className="font-display text-[15px] font-semibold" style={{ marginBottom: 3 }}>
-          Your streak
+          Your last 7 days
         </div>
         <div className="text-[12.5px] leading-[1.5] text-app-sub">Couldn't load it right now.</div>
         <button type="button" className="btn-link mt-1.5 min-h-[32px]" onClick={onRetry}>
@@ -107,8 +112,9 @@ function StreakCard({
     );
   }
 
-  const n = Math.max(0, days ?? 0);
-  const filled = Math.min(n, 7);
+  const n = Math.min(7, Math.max(0, days ?? 0));
+  // Real days: a gap stays where it happened. Missing data falls back to n filled.
+  const bars = daysLast7 && daysLast7.length === 7 ? daysLast7 : Array.from({ length: 7 }, (_, i) => i < n);
   // Copy never mentions a gap. An unfilled dot is just an unfilled dot: this is
   // a mental-health app, and framing absence as failure punishes the people
   // most likely to have missed a day for a reason.
@@ -129,13 +135,13 @@ function StreakCard({
       <div
         className="mt-[10px] flex gap-1"
         role="img"
-        aria-label={`${filled} of the last 7 days written in`}
+        aria-label={`${n} of the last 7 days written in`}
       >
-        {Array.from({ length: 7 }, (_, i) => (
+        {bars.map((on, i) => (
           <div
             key={i}
             className="h-[5px] flex-1 rounded-[4px]"
-            style={{ background: i < filled ? "var(--color-acc)" : "var(--color-app-line)" }}
+            style={{ background: on ? "var(--color-acc)" : "var(--color-app-line)" }}
           />
         ))}
       </div>
@@ -146,6 +152,7 @@ function StreakCard({
 export function AppShell() {
   const { state, signOut } = useStore();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const summary = useAsync(() => insightsApi.summary(), [state.entriesVersion]);
   // First time in after onboarding: point out what each part of the app does.
   // Waits for the streak to load so the sidebar card is there to spotlight.
@@ -181,7 +188,8 @@ export function AppShell() {
 
         <div data-tour="streak">
           <StreakCard
-            days={summary.data?.streak_days ?? null}
+            days={summary.data?.active_days_last_7 ?? null}
+            daysLast7={summary.data?.days_last_7 ?? null}
             loading={summary.loading}
             error={summary.error}
             onRetry={() => void summary.reload()}
@@ -220,6 +228,12 @@ export function AppShell() {
 
       <main className="app-content">
         <Outlet />
+        {/* The Reflector carries the care line in its own footer. */}
+        {!pathname.startsWith("/app/reflector") && (
+          <div className="container-md" style={{ padding: "0 40px 32px" }}>
+            <CareLine region={state.settings?.region} />
+          </div>
+        )}
       </main>
 
       <nav className="app-tabbar" aria-label="Primary">

@@ -1,7 +1,7 @@
 /**
  * Shared types for the buddy.ai frontend.
  *
- * THIS FILE MIRRORS THE BACKEND CONTRACT in web/backend/app/schemas.py.
+ * THIS FILE MIRRORS THE BACKEND CONTRACT in backend/app/schemas.py.
  * If you change a shape here, change it there too (and vice versa).
  */
 
@@ -48,6 +48,11 @@ export interface UserSettings {
   consent_nlp: boolean;
   consent_voice: boolean;
   consent_crash: boolean;
+  /**
+   * True once the person has answered "Want buddy to suggest feelings?".
+   * Until then nothing they write is analysed, whatever consent_nlp says.
+   */
+  analysis_asked: boolean;
   onboarding_step: OnboardingStep;
   onboarding_complete: boolean;
   updated_at: string; // ISO
@@ -129,7 +134,9 @@ export interface InsightsSummary {
   streak_days: number;
   /** Days written in the last 7. A rolling window, so it cannot be broken. */
   active_days_last_7: number;
-  /** Dominant confirmed emotion over the last 7 days, or null if no entries. */
+  /** One flag per day of the last 7, oldest first, today last. Gaps stay gaps. */
+  days_last_7: boolean[];
+  /** The feeling ticked most over the last 7 days, or null if none were ticked. */
   leaning: string | null;
   total_entries: number;
   last_entry_at: string | null;
@@ -142,7 +149,7 @@ export interface MapBucket {
 
 export interface MapSeries {
   emotion: string;
-  values: number[]; // one per bucket; sum of confirmed scores in that bucket
+  values: number[]; // one per bucket; sum of the ticked feelings' scores in that bucket
   total: number;
 }
 
@@ -164,7 +171,7 @@ export interface InsightsMap {
   start: string; // ISO
   end: string; // ISO
   buckets: MapBucket[];
-  series: MapSeries[]; // top 3 emotions in range, most present first
+  series: MapSeries[]; // top 5 ticked feelings in range, most present first
   mix: MapMix[];
   cards: MapCard[];
   noticings: string[];
@@ -198,6 +205,8 @@ export interface CrisisResource {
   text_line?: string | null;
   url?: string | null;
   note?: string | null;
+  /** The line is open at any hour. These come first in the list. */
+  open_24x7?: boolean;
 }
 
 export interface CrisisCheckResponse {

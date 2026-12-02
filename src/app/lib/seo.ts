@@ -13,7 +13,7 @@ export const SITE_ORIGIN = "https://www.buddyai.co.in";
 
 const DEFAULT_TITLE = "buddy.ai · Someone to talk to, day or night";
 const DEFAULT_DESCRIPTION =
-  "buddy.ai is a companion and a journal in one. Vent, think out loud, or write the day down. buddy listens, helps you make sense of it, and keeps every word private to you.";
+  "buddy.ai is a private companion and journal for the hard hours. Put it down tonight, in one tap or a few lines, and see what your weeks add up to. Join early access, free while we build.";
 
 interface RouteMeta {
   title: string;
@@ -43,6 +43,7 @@ const ROUTES: Record<string, RouteMeta> = {
     index: true,
   },
   "/auth": { title: "Sign in · buddy.ai", description: DEFAULT_DESCRIPTION, index: false },
+  "/auth/reset": { title: "Set a new password · buddy.ai", description: DEFAULT_DESCRIPTION, index: false },
   "/welcome": { title: "You're on the list · buddy.ai", description: DEFAULT_DESCRIPTION, index: false },
 };
 

@@ -16,5 +16,6 @@ def reflector_turn(body: ReflectorRequest) -> ReflectorResponse:
         history_len=len(body.history),
         user_input=body.user_input,
         history=body.history,
+        companion=body.companion,
     )
     return ReflectorResponse(**result)

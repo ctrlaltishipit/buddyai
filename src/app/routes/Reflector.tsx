@@ -103,7 +103,7 @@ export function Reflector() {
         }
 
         // (2) The reflection itself.
-        const reply = await reflectorApi.turn(history, t);
+        const reply = await reflectorApi.turn(history, t, companion.id);
         append({ role: "reflector", text: reply.text, ts: nowIso() });
 
         if (reply.redirect_to_crisis) {
@@ -120,7 +120,7 @@ export function Reflector() {
         if (aliveRef.current) setWaiting(false);
       }
     },
-    [messages, waiting, region, openCrisis, showToast, append],
+    [messages, waiting, region, companion.id, openCrisis, showToast, append],
   );
 
   // Enter sends via the form's implicit submission (a single text input + a

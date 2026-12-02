@@ -314,6 +314,8 @@ class ReflectorRequest(BaseModel):
     history: List[ReflectorMessage] = Field(default_factory=list, max_length=40)
     user_input: str = Field(min_length=1, max_length=4_000)
     dominant_emotion: Optional[str] = None
+    # Which companion's voice to answer in. Missing means Sage.
+    companion: Optional[CompanionId] = None
 
 
 class ReflectorResponse(BaseModel):

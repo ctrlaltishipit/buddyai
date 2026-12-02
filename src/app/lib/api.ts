@@ -9,6 +9,7 @@
 import type {
   AnalyzeResponse,
   AuthSuccess,
+  CompanionId,
   CrisisCheckResponse,
   CrisisResource,
   EntryCreate,
@@ -219,14 +220,15 @@ export const reflectorApi = {
   /**
    * One Reflector turn. The history is sent only so the reply does not repeat
    * itself; nothing in it is stored. The week's leaning is not sent: the mirror
-   * reads the message in front of it.
+   * reads the message in front of it. `companion` picks the voice it answers in.
    */
-  turn: (history: ReflectorMessage[], userInput: string) =>
+  turn: (history: ReflectorMessage[], userInput: string, companion?: CompanionId) =>
     request<ReflectorApiResponse>(
       "/reflector",
       json({
         history: history.map((m) => ({ role: m.role, text: m.text })),
         user_input: userInput,
+        companion: companion ?? null,
       }),
       false,
     ),

@@ -47,7 +47,8 @@ Auth = `Authorization: Bearer <JWT>`. Timestamps are ISO-8601 UTC with a trailin
 | GET | `/auth/me` | ✓ | Current user + settings. |
 | POST | `/auth/verify` | ✓ | Submit 6-digit code. 400 wrong, 429 after 5 wrong, 410 expired. Idempotent once verified. |
 | POST | `/auth/resend-code` | ✓ | New code (429 within 30 s of the last one). `{sent:false}` if already verified. |
-| POST | `/auth/forgot-password` | – | Emails a temporary password. Always 200. |
+| POST | `/auth/forgot-password` | – | Emails a one-time reset link (`BUDDY_APP_BASE_URL/auth/reset?token=…`, 30 minutes, at most one email a minute). Always the same 200. |
+| POST | `/auth/reset-password` | – | `{token,new_password}`. Single use; voids the user's other open links. 400 if unknown, used or expired. |
 | POST | `/auth/change-password` | ✓ | `{current_password,new_password}`. 400 if current is wrong. |
 | DELETE | `/auth/me` | ✓ | `{password}` → 204. Deletes the user and everything they own. |
 | GET | `/settings` | ✓ | User settings (lazily created with defaults). |

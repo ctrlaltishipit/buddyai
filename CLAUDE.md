@@ -88,6 +88,7 @@ Pydantic/FastAPI evaluates at runtime.
 | `VITE_API_BASE_URL` | frontend | `http://localhost:8000` |
 | `BUDDY_SECRET_KEY` | backend | dev string in `config.py` — override in prod |
 | `BUDDY_DATABASE_URL` | backend | `sqlite:///./buddy.db` |
+| `BUDDY_APP_BASE_URL` | backend | `http://localhost:5173`. Base of the password-reset link in emails; set to the site URL in prod |
 | `BUDDY_SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `_FROM` | backend | unset → mailer logs to console **and** signup responses include `verification.dev_code` (dev only; never set in prod without SMTP) |
 
 ---
@@ -101,14 +102,18 @@ Every row except `users` carries `user_id` and is deleted with the user (cascade
 - `user_settings` — display_name, companion (sage|sol|ember), topics, reminder_time/days/enabled, region (IN|US|OTHER), tone (warm|neutral|brief), consents (nlp/voice/crash), onboarding_step, onboarding_complete.
 - `email_verifications` — hashed 6-digit code, expiry, attempts, last_sent_at.
 - `journal_entries` — template, text, word_count, sentiment, intensity, keywords, is_crisis_flagged, timestamps.
-- `entry_emotions` — emotion, score, confirmed, source (ai|user); user_id denormalized for cheap aggregation.
+- `entry_emotions` — emotion, score, confirmed, source (ai|user); user_id denormalized for cheap aggregation. Only feelings the person ticked are stored (`confirmed=true`); untouched suggestions are dropped.
+- `user_prefs` (added Dec 2026) — `analysis_asked_at`: when the person answered "Want buddy to suggest feelings?". Until then nothing is analysed. New per-user fields go here.
+- `password_resets` (added Dec 2026) — hashed one-time reset token, expiry, used_at.
 
 Privacy rules (still enforced):
 1. `/analyze`, `/reflector`, `/crisis-check` are stateless — nothing is written.
 2. Reflector chat history lives only in the browser tab; it is never saved.
 3. Crisis detection runs **before** analysis; crisis-flagged text is never analyzed or saved from the client, and the crisis modal opens immediately.
 4. Reflector output passes `_strip_violations()` — no diagnosing, no advice, no claiming to be human.
-5. Forgot-password always returns the same 200 (no enumeration). Verification codes are stored hashed.
+5. Forgot-password always returns the same 200 (no enumeration) and sends a one-time link to `/auth/reset`. Verification codes and reset tokens are stored hashed.
+7. The server runs the crisis check on every entry create/update and refuses flagged text with 422 `{code: "crisis_detected", resources}`; the client opens the crisis modal from it. Helplines list Tele MANAS 14416 first, then 24x7 lines. New crisis phrases come only from a clinician-reviewed list.
+8. GA (G-CW0LG1ZZJ8) loads on public pages only, never on `/app/*` or `/auth/*` (nor `/signup` once the app is enabled).
 6. Users can export (`GET /me/export`) and delete (`DELETE /auth/me`) everything, one click.
 
 Copy on the site says "private to your account" — never "stays on your device" (entries are server-side in v2).
@@ -125,7 +130,8 @@ Routing guards in `App.tsx`: `/app/*` requires authed **and** onboarded (else �
 `/auth` and `/signup` redirect onboarded users to `/app/home`. Legacy users (no settings row) resume at `name`.
 
 Insights endpoints take `?tz_offset=<minutes east of UTC>` (sent automatically by `api.ts`) so
-"today", streaks and buckets use the browser's local day.
+"today", streaks and buckets use the browser's local day. The buddy day ends at 5 a.m.: an entry at 1 a.m. counts for the night before.
+The sidebar card is a rolling 7 days (`days_last_7`), showing real gaps, never a breakable streak.
 
 ---
 

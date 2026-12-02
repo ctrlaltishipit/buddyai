@@ -29,6 +29,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { SiteNav } from "../components/SiteNav";
 import { COMPANIONS, companionById } from "../lib/constants";
 import { COMPANION_CUE, VOICE_SAMPLES } from "../lib/companion-voices";
+import { CLIPS } from "../lib/film-clips";
 import { LANDING_TOUR, useTour } from "../lib/tours";
 import type { CompanionId } from "../lib/types";
 
@@ -164,11 +165,6 @@ const HOW = [
   },
 ] as const;
 
-/** The journal in motion: write, buddy notices and asks, you decide. */
-const JOURNAL_CLIP = "/media/journal-flow";
-const JOURNAL_CLIP_LABEL =
-  "A short clip of the buddy journal: someone writes that they're tired and still worried about Friday, buddy notices anxiety and tiredness and asks if that fits, and they tick the feelings to keep.";
-
 const LEGEND = [
   { label: "Joy", color: MINT },
   { label: "Anxiety", color: IRIS },
@@ -251,8 +247,7 @@ const LANDING_CSS = `
 .lp-source a:hover, .lp-care a:hover { color: #F7F3EA; }
 .lp-how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
 .lp-clip { margin: 56px auto 0; max-width: 880px; }
-.lp-clip-frame { border-radius: 24px; overflow: hidden; border: 1px solid rgba(255,255,255,.09);
-  box-shadow: 0 30px 80px -30px rgba(255,122,26,.35), 0 12px 40px rgba(0,0,0,.45); background: #0A0908; }
+.lp-clip video { box-shadow: 0 30px 80px -30px rgba(255,122,26,.35), 0 12px 40px rgba(0,0,0,.45); }
 .lp-map-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 56px; align-items: center; }
 .lp-privacy { display: grid; grid-template-columns: auto 1fr; gap: 44px; align-items: center; padding: 52px; margin-top: 72px; }
 .lp-privacy-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; }
@@ -269,7 +264,7 @@ const LANDING_CSS = `
 @media (max-width: 720px) {
   .lp-sec { padding-bottom: 72px; }
   .lp-clip { margin-top: 40px; }
-  .lp-clip-frame { border-radius: 16px; }
+  .lp-clip video { border-radius: 16px !important; }
   .lp-hero { padding: 36px 20px 64px; }
   .lp-stats, .lp-stats-2 { grid-template-columns: 1fr; }
   /* Phone tap targets: source and helpline links get a 44px tall hit area. */
@@ -512,6 +507,10 @@ export function Landing() {
                 </div>
               </div>
             </div>
+
+            <div className="lp-clip">
+              <LoopVideo name={CLIPS.pick.name} label={CLIPS.pick.label} radius={24} />
+            </div>
           </div>
         </section>
 
@@ -567,6 +566,10 @@ export function Landing() {
               </a>{" "}
               (India, count as of October 2026)
             </p>
+
+            <div className="lp-clip">
+              <LoopVideo name={CLIPS.record.name} label={CLIPS.record.label} radius={24} />
+            </div>
           </div>
         </section>
 
@@ -603,15 +606,9 @@ export function Landing() {
               ))}
             </div>
 
-            <figure className="lp-clip">
-              <div className="lp-clip-frame">
-                <LoopVideo src={JOURNAL_CLIP} label={JOURNAL_CLIP_LABEL} width={720} height={406} />
-              </div>
-              <figcaption className="text-center text-[14px] leading-[1.6] text-fog" style={{ marginTop: 16 }}>
-                Rather write it down? buddy notices the feelings in your words, asks if they fit, and you decide
-                which to keep.
-              </figcaption>
-            </figure>
+            <div className="lp-clip">
+              <LoopVideo name={CLIPS.hero.name} label={CLIPS.hero.label} radius={24} />
+            </div>
           </div>
         </section>
 

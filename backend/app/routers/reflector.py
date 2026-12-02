@@ -15,6 +15,6 @@ def reflector_turn(body: ReflectorRequest) -> ReflectorResponse:
     result = reflector.generate(
         history_len=len(body.history),
         user_input=body.user_input,
-        dominant_emotion=body.dominant_emotion,
+        history=body.history,
     )
     return ReflectorResponse(**result)

@@ -56,3 +56,24 @@ def test_legacy_user_gets_name_step(client, db):
     s = acct.get("/settings").json()
     assert s["onboarding_step"] == "name"
     assert s["onboarding_complete"] is False
+
+
+def test_analysis_asked_is_recorded_once(client):
+    """The feeling-suggestions question is asked once per account."""
+    acct = make_account(client)
+    s = acct.get("/settings").json()
+    assert s["analysis_asked"] is False
+
+    r = acct.patch("/settings", json={"consent_nlp": False, "analysis_asked": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["analysis_asked"] is True and r.json()["consent_nlp"] is False
+    # It stays answered across sessions and across unrelated changes.
+    assert acct.patch("/settings", json={"display_name": "Manu"}).json()["analysis_asked"] is True
+    assert acct.get("/auth/me").json()["settings"]["analysis_asked"] is True
+
+
+def test_choosing_in_settings_counts_as_answering(client):
+    """Flipping the consent in Settings is an answer, so the card does not ask again."""
+    acct = make_account(client)
+    r = acct.patch("/settings", json={"consent_nlp": True})
+    assert r.json()["analysis_asked"] is True

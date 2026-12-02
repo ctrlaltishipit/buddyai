@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional
 
-from .. import crisis, nlp
+from .. import nlp
 from ..models import EntryEmotion, JournalEntry
 from ..schemas import EmotionScore, EntryOut
 from . import aware
@@ -16,54 +16,53 @@ def word_count(text: str) -> int:
     return len(re.findall(r"\S+", text))
 
 
-def apply_analysis(entry: JournalEntry, text: str) -> List[dict]:
-    """Recompute server-side analysis fields for `text`; returns nlp emotions."""
-    result = nlp.analyze(text)
-    flagged, _ = crisis.detect(text)
+def apply_analysis(entry: JournalEntry, text: str, consent: bool) -> None:
+    """Set the entry's text and the fields buddy works out from it.
+
+    The word count is always kept. Mood scores and key words are kept only
+    when the person has agreed to feeling suggestions (`consent`); otherwise
+    they are stored as zero and empty, so the export shows exactly that.
+
+    Callers run the crisis check first and never get here with flagged text.
+    """
     entry.text = text
     entry.word_count = word_count(text)
-    entry.sentiment = float(result["sentiment"])
-    entry.intensity = float(result["intensity"])
-    entry.keywords = list(result["keywords"])
-    entry.is_crisis_flagged = bool(flagged)
-    return list(result["emotions"])
+    entry.is_crisis_flagged = False
+    if consent:
+        result = nlp.analyze(text)
+        entry.sentiment = float(result["sentiment"])
+        entry.intensity = float(result["intensity"])
+        entry.keywords = list(result["keywords"])
+    else:
+        entry.sentiment = 0.0
+        entry.intensity = 0.0
+        entry.keywords = []
 
 
 def set_emotions(
     entry: JournalEntry,
     user_id: str,
     client_emotions: Optional[List[EmotionScore]],
-    ai_emotions: List[dict],
 ) -> None:
-    """Replace the entry's emotion set.
+    """Replace the entry's feelings with the ones the person ticked.
 
-    Client-provided emotions are stored verbatim (they already carry
-    confirmed/source). If the client sent none, fall back to the analyzer's top
-    emotions as unconfirmed "ai" suggestions.
+    Only confirmed feelings are stored. A suggestion the person crossed out,
+    or never touched, is not kept anywhere: there is no fallback to what the
+    analyser read. An empty list clears the entry's feelings.
     """
     rows: List[EntryEmotion] = []
-    if client_emotions:
-        for e in client_emotions[:MAX_EMOTIONS]:
-            rows.append(
-                EntryEmotion(
-                    user_id=user_id,
-                    emotion=e.emotion,
-                    score=float(e.score),
-                    confirmed=bool(e.confirmed),
-                    source=e.source,
-                )
+    for e in (client_emotions or [])[:MAX_EMOTIONS]:
+        if not e.confirmed:
+            continue
+        rows.append(
+            EntryEmotion(
+                user_id=user_id,
+                emotion=e.emotion,
+                score=float(e.score),
+                confirmed=True,
+                source=e.source,
             )
-    else:
-        for e in ai_emotions[:MAX_EMOTIONS]:
-            rows.append(
-                EntryEmotion(
-                    user_id=user_id,
-                    emotion=str(e["emotion"]).strip().lower(),
-                    score=float(e["score"]),
-                    confirmed=False,
-                    source="ai",
-                )
-            )
+        )
     entry.emotions = rows
 
 

@@ -9,12 +9,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, or_, and_
 from sqlalchemy.orm import Session, selectinload
 
+from .. import crisis as crisis_lib
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import JournalEntry, User
 from ..schemas import EntryCreate, EntryList, EntryOut, EntryPatch
 from ..services import aware, now_utc, parse_iso_utc
 from ..services.entries import apply_analysis, entry_out, set_emotions
+from ..services.settings import analysis_allowed, get_or_create_settings
 
 
 router = APIRouter(prefix="/entries", tags=["entries"])
@@ -33,6 +35,23 @@ def _decode_cursor(cursor: str) -> Optional[Tuple[datetime, Optional[str]]]:
     if stamp is None:
         return None
     return stamp, (last_id or None)
+
+
+def _stop_if_crisis(db: Session, user: User, text: str) -> None:
+    """The safety floor: text that reads as danger is never analysed or saved.
+
+    The app checks before it sends anything here, but a save must not depend
+    on the client having done so. Responds 422 with the helplines for the
+    person's region, and writes nothing.
+    """
+    flagged, _ = crisis_lib.detect(text)
+    if not flagged:
+        return
+    region = get_or_create_settings(db, user).region
+    raise HTTPException(
+        status_code=422,
+        detail={"code": "crisis_detected", "resources": crisis_lib.resources_for(region)},
+    )
 
 
 def _owned(db: Session, user: User, entry_id: str) -> JournalEntry:
@@ -99,6 +118,8 @@ def create_entry(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> EntryOut:
+    _stop_if_crisis(db, user, body.text)
+    consent = analysis_allowed(db, user)
     now = now_utc()
     entry = JournalEntry(
         id=str(uuid.uuid4()),
@@ -107,8 +128,8 @@ def create_entry(
         created_at=now,
         updated_at=now,
     )
-    ai_emotions = apply_analysis(entry, body.text)
-    set_emotions(entry, user.id, body.emotions, ai_emotions)
+    apply_analysis(entry, body.text, consent)
+    set_emotions(entry, user.id, body.emotions)
     db.add(entry)
     db.commit()
     return entry_out(entry)
@@ -133,14 +154,14 @@ def patch_entry(
     entry = _owned(db, user, entry_id)
     changes = body.model_dump(exclude_unset=True)
 
-    ai_emotions = None
     if changes.get("text") is not None:
-        ai_emotions = apply_analysis(entry, body.text)
+        _stop_if_crisis(db, user, body.text)
+        apply_analysis(entry, body.text, analysis_allowed(db, user))
     if changes.get("template") is not None:
         entry.template = body.template
     if changes.get("emotions") is not None:
-        # Replace the set with exactly what the client sent (empty list -> AI fallback).
-        set_emotions(entry, user.id, body.emotions, ai_emotions if ai_emotions is not None else [])
+        # Replace the set with the feelings the person ticked (an empty list clears them).
+        set_emotions(entry, user.id, body.emotions)
     entry.updated_at = now_utc()
     db.commit()
     db.refresh(entry)

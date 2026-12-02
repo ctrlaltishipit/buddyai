@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import random
 import re
-from typing import Literal
+from typing import Literal, Optional, Sequence
 
-from . import crisis
+from . import crisis, nlp
 
 
 Turn = Literal["validate", "mirror", "ask", "crisis"]
@@ -71,10 +71,8 @@ _NEGATIVE_WORDS = re.compile(
 )
 
 
-def _is_positive(text: str, dominant_emotion: str | None) -> bool:
-    """Simple valence check: positive words present, no negative or hedging words."""
-    if dominant_emotion in ("joy", "gratitude", "calm", "pride", "relief", "love", "hope"):
-        return not _NEGATIVE_WORDS.search(text)
+def _is_positive(text: str) -> bool:
+    """Simple valence check on this message only: positive words, no negative or hedging ones."""
     return bool(_POSITIVE_WORDS.search(text)) and not _NEGATIVE_WORDS.search(text)
 
 
@@ -83,6 +81,10 @@ _MIRROR_TEMPLATES = [
     "I'm hearing {feeling} in what you wrote, especially when you mention {fragment}",
     "There's {feeling} threaded through this. {fragment}",
 ]
+
+# The mirror when no feeling word was read in the message. It reflects the
+# person's own words back and never guesses a feeling for them.
+_MIRROR_NO_FEELING_TEMPLATE = "I'm hearing a lot in this, especially when you mention {fragment}"
 
 _ASK_TEMPLATES = [
     "When you notice this feeling, where do you feel it in your body?",
@@ -100,15 +102,15 @@ _GREETING_TEMPLATES = [
 ]
 
 
-def _pick_feeling(dominant_emotion: str | None, text: str) -> str:
-    if dominant_emotion:
-        return dominant_emotion
-    # Light fallback: look for an emotion word in text.
-    lower = text.lower()
-    for word in ("anxious", "sad", "frustrated", "tired", "grateful", "lonely", "angry", "scared"):
-        if word in lower:
-            return word
-    return "something"
+def _pick_feeling(text: str) -> Optional[str]:
+    """The feeling read in THIS message, or None.
+
+    The mirror reflects what the person just said. It never borrows the week's
+    leaning: "I keep replaying a meeting from Friday" must not come back as joy
+    because the week happened to lean that way.
+    """
+    emotions = nlp.analyze(text)["emotions"]
+    return str(emotions[0]["emotion"]) if emotions else None
 
 
 def _short_fragment(text: str) -> str:
@@ -130,6 +132,41 @@ def _choose_turn(history_len: int) -> Turn:
     return rotation[history_len % len(rotation)]
 
 
+# How far back "no repeats" looks: the last six Reflector messages of the chat.
+NO_REPEAT_WINDOW = 6
+
+
+def _template_matcher(template: str) -> "re.Pattern[str]":
+    """A pattern that matches any reply rendered from `template`."""
+    parts = re.split(r"(\{feeling\}|\{fragment\})", template)
+    return re.compile("".join(".+?" if p in ("{feeling}", "{fragment}") else re.escape(p) for p in parts), re.S)
+
+
+def _fresh(pool: Sequence[str], recent: Sequence[str]) -> list:
+    """Templates in `pool` that no recent Reflector message was rendered from."""
+    out = []
+    for template in pool:
+        matcher = _template_matcher(template)
+        if not any(matcher.fullmatch(text.strip()) for text in recent):
+            out.append(template)
+    return out
+
+
+def _choose(pool: Sequence[str], recent: Sequence[str]) -> str:
+    """Pick a template the person has not just heard; any of them if all were used."""
+    return random.choice(_fresh(pool, recent) or list(pool))
+
+
+def _recent_reflector_texts(history: Optional[Sequence[object]]) -> list:
+    texts = []
+    for message in history or []:
+        role = getattr(message, "role", None) or (message.get("role") if isinstance(message, dict) else None)
+        text = getattr(message, "text", None) or (message.get("text") if isinstance(message, dict) else None)
+        if role == "reflector" and text:
+            texts.append(str(text))
+    return texts[-NO_REPEAT_WINDOW:]
+
+
 def _strip_violations(text: str) -> str:
     """If a template somehow includes a banned pattern, replace with a safe fallback."""
     if _violates(text):
@@ -137,7 +174,18 @@ def _strip_violations(text: str) -> str:
     return text
 
 
-def generate(history_len: int, user_input: str, dominant_emotion: str | None) -> dict:
+def generate(
+    history_len: int,
+    user_input: str,
+    dominant_emotion: str | None = None,
+    history: Optional[Sequence[object]] = None,
+) -> dict:
+    """One Reflector turn.
+
+    `dominant_emotion` is accepted for older clients and ignored: every reply
+    reads only the message in front of it. `history` is used for one thing, to
+    avoid repeating a line from the last six Reflector messages.
+    """
     # 1. Crisis takes priority over anything else.
     flagged, _ = crisis.detect(user_input)
     if flagged:
@@ -151,26 +199,31 @@ def generate(history_len: int, user_input: str, dominant_emotion: str | None) ->
             "redirect_to_crisis": True,
         }
 
+    recent = _recent_reflector_texts(history)
+
     # 2. First turn → warm greeting.
     if history_len == 0 and len(user_input.strip()) < 12:
         return {
             "turn": "validate",
-            "text": _strip_violations(random.choice(_GREETING_TEMPLATES)),
+            "text": _strip_violations(_choose(_GREETING_TEMPLATES, recent)),
             "redirect_to_crisis": False,
         }
 
     turn = _choose_turn(history_len)
-    feeling = _pick_feeling(dominant_emotion, user_input)
     fragment = _short_fragment(user_input)
 
     if turn == "validate":
-        pool = _VALIDATE_POSITIVE_TEMPLATES if _is_positive(user_input, dominant_emotion) else _VALIDATE_TEMPLATES
-        text = random.choice(pool)
+        pool = _VALIDATE_POSITIVE_TEMPLATES if _is_positive(user_input) else _VALIDATE_TEMPLATES
+        text = _choose(pool, recent)
     elif turn == "mirror":
-        template = random.choice(_MIRROR_TEMPLATES)
-        text = template.format(feeling=feeling, fragment=f'"{fragment}"' if fragment else "what you shared.")
+        feeling = _pick_feeling(user_input)
+        quoted = f'"{fragment}"' if fragment else "what you shared."
+        if feeling is None:
+            text = _MIRROR_NO_FEELING_TEMPLATE.format(fragment=quoted)
+        else:
+            text = _choose(_MIRROR_TEMPLATES, recent).format(feeling=feeling, fragment=quoted)
     else:  # ask
-        text = random.choice(_ASK_TEMPLATES)
+        text = _choose(_ASK_TEMPLATES, recent)
 
     return {
         "turn": turn,

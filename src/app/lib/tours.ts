@@ -27,22 +27,22 @@ export const LANDING_TOUR: TourStep[] = [
   {
     target: "hero",
     title: "Someone to talk to, day or night.",
-    body: "Put it down tonight, in one tap or a few lines, and see what your weeks add up to.",
+    body: "Say what's on your mind, in one tap or a few lines. Tap Sage, Sol or Ember to see who you'd like to talk to.",
+  },
+  {
+    target: "buddies",
+    title: "Pick your buddy.",
+    body: "Each one talks in its own way, and all three listen first. The replies shown are real lines from the app. You can switch any time.",
   },
   {
     target: "why",
-    title: "Why it exists.",
-    body: "The feeling arrives at the wrong hour, when the people you'd call are asleep. And one night on its own always looks small.",
-  },
-  {
-    target: "what",
-    title: "What buddy is.",
-    body: "A buddy that listens and asks, a tap that still counts, a map of your weeks, all private to your account.",
+    title: "Why buddy.",
+    body: "There when there's no one else, private to you, and a way to see how you've been.",
   },
   {
     target: "how",
-    title: "How a night goes.",
-    body: "Put it down, talk it through if you want, keep the feelings that fit, and watch them add up on your map.",
+    title: "How it works.",
+    body: "Say what's going on, your buddy listens and asks, and the feelings you keep add up on your map.",
   },
   {
     target: "map",
@@ -55,11 +55,6 @@ export const LANDING_TOUR: TourStep[] = [
     body: "Private to your account. No one else will read it. Export everything or delete your account, any time.",
   },
   {
-    target: "companions",
-    title: "Pick your buddy.",
-    body: "Sage, Sol or Ember. Each has its own colours, and all three listen first.",
-  },
-  {
     target: "inside",
     title: "See the real screens.",
     body: "Inside the app walks through every screen of the product, captured from the running build rather than mocked up.",
@@ -67,7 +62,7 @@ export const LANDING_TOUR: TourStep[] = [
   {
     target: "cta",
     title: "Ready when you are.",
-    body: "Create your buddy and sign up with Google. We are opening access in waves and will email you the moment yours is ready.",
+    body: "Create your buddy for early access. We're opening access in waves and will email you the moment yours is ready.",
     cta: "Got it",
   },
 ];

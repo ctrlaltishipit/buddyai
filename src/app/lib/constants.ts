@@ -39,6 +39,19 @@ export const COMPANIONS: Companion[] = [
   },
 ];
 
+/**
+ * The companion picked on the landing page, carried to sign-up as `?buddy=sol`.
+ * Returns null when the query has no valid companion.
+ */
+export function companionFromSearch(search: string): CompanionId | null {
+  try {
+    const id = new URLSearchParams(search).get("buddy");
+    return COMPANIONS.some((c) => c.id === id) ? (id as CompanionId) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function companionById(id: CompanionId | string | null | undefined): Companion {
   return COMPANIONS.find((c) => c.id === id) ?? COMPANIONS[0];
 }

@@ -9,6 +9,7 @@
  * numbers); WHO Country Office for India, Rapid Assessment Report on Tele
  * MANAS, 2024, p.21 (toll-free, 24x7).
  */
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "./Logo";
@@ -22,19 +23,32 @@ export interface SiteFooterProps {
   title?: string;
   /** Supporting line. */
   blurb?: string;
+  /** Where the call to action goes; the landing page adds ?buddy=<picked>. */
+  signupTo?: string;
+  /** Button label. */
+  ctaLabel?: string;
+  /** Optional art above the headline (the landing page shows the picked buddy). */
+  art?: ReactNode;
+  /** Small line under the button. */
+  note?: string;
 }
 
 export function SiteFooter({
   title = "Ready when you are.",
   blurb = "Create your buddy, sign up with Google, and we will email you the moment app access opens.",
+  signupTo = "/signup",
+  ctaLabel = "Create your buddy for early access",
+  art,
+  note,
 }: SiteFooterProps) {
   return (
     <>
-      <section className="px-6 pb-[64px]" aria-labelledby="footer-cta-title">
+      <section id="early-access" className="px-6 pb-[64px]" aria-labelledby="footer-cta-title" style={{ scrollMarginTop: 72 }}>
         <div
           className="panel-grad strong lp-cta-panel relative mx-auto max-w-[900px] overflow-hidden text-center"
           style={{ borderRadius: 30, padding: "60px 32px" }}
         >
+          {art && <div className="relative mb-5 flex justify-center">{art}</div>}
           <h2
             id="footer-cta-title"
             className="h-display relative"
@@ -49,11 +63,11 @@ export function SiteFooter({
             {blurb}
           </p>
           <div className="relative flex flex-wrap justify-center gap-[14px]">
-            <Link to="/signup" className="btn btn-grad btn-lg">
-              Create your buddy for early access{" "}
-              <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
+            <Link to={signupTo} className="btn btn-grad btn-lg">
+              {ctaLabel} <ArrowRight size={17} strokeWidth={2.4} aria-hidden="true" />
             </Link>
           </div>
+          {note && <p className="relative m-0 mt-[18px] text-[13px] text-fog">{note}</p>}
         </div>
       </section>
 
@@ -69,18 +83,17 @@ export function SiteFooter({
               <Logo tone="dark" size={16} />
             </Link>
             <nav className="lp-footer-links flex flex-wrap gap-[22px] text-[13.5px]" aria-label="Footer">
-              <Link to="/">Home</Link>
-              <Link to="/tour" data-tour="inside">
-                Inside the app
-              </Link>
-              <Link to="/about">About</Link>
+              <Link to="/#buddies">Pick your buddy</Link>
+              <Link to="/#how">How it works</Link>
+              <Link to="/tour">Inside the app</Link>
               <Link to="/#privacy">Privacy</Link>
-              <Link to="/signup">Early access</Link>
+              <Link to="/about">About</Link>
+              <Link to={signupTo}>Early access</Link>
             </nav>
           </div>
           <p className="m-0 text-[12px] leading-[1.6] text-fog">
-            buddy is not a substitute for professional care. If it's more than you can carry right now, in
-            India you can call Tele MANAS, free and open 24x7, on{" "}
+            buddy is not a substitute for professional care. If you're in crisis, please reach out to a hotline.
+            buddy can help you find one. In India, Tele MANAS is free and open 24x7 on{" "}
             <a href="tel:14416" className={TEL_LINK}>
               14416
             </a>{" "}

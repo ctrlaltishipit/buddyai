@@ -28,7 +28,8 @@ Buddy app/          (git: ctrlaltishipit/buddyai · Vercel project: buddyai)
 │       ├── App.tsx               Routes + guards (RequireOnboarded / AuthGate / RedirectIfOnboarded), toast host
 │       ├── routes/               Landing, Auth, SignupFlow (7-step wizard), AppShell,
 │       │                         Home, Journal, EmotionMap, Reflector, Settings
-│       ├── components/           BuddyBlob (mascot), Logo, EmotionPill, FieldDark, CrisisModal, EmotionChart
+│       ├── components/           BuddyBlob (mascot), Logo, EmotionPill, FieldDark, CrisisModal, EmotionChart,
+│       │                         SiteNav + SiteFooter (public pages), CareLine
 │       └── lib/
 │           ├── types.ts          MIRROR of backend/app/schemas.py — keep in sync
 │           ├── api.ts            fetch wrapper; JWT in localStorage `buddy_token`; 401 → `buddy:unauthorized`
@@ -111,6 +112,7 @@ Privacy rules (still enforced):
 2. Reflector chat history lives only in the browser tab; it is never saved.
 3. Crisis detection runs **before** analysis; crisis-flagged text is never analyzed or saved from the client, and the crisis modal opens immediately.
 4. Reflector output passes `_strip_violations()` — no diagnosing, no advice, no claiming to be human.
+   Each companion has its own voice (`_VOICES` in `reflector.py`: Sage calm and slow, Sol warm, Ember direct); the client sends `companion` with each turn. Same rules for all three. The landing page's "Pick your buddy" samples (`src/app/lib/companion-voices.ts`) quote these lines word for word, and a test checks it.
 5. Forgot-password always returns the same 200 (no enumeration) and sends a one-time link to `/auth/reset`. Verification codes and reset tokens are stored hashed.
 7. The server runs the crisis check on every entry create/update and refuses flagged text with 422 `{code: "crisis_detected", resources}`; the client opens the crisis modal from it. Helplines list Tele MANAS 14416 first, then 24x7 lines. New crisis phrases come only from a clinician-reviewed list.
 8. GA (G-CW0LG1ZZJ8) loads on public pages only, never on `/app/*` or `/auth/*` (nor `/signup` once the app is enabled).
@@ -125,6 +127,8 @@ Copy on the site says "private to your account" — never "stays on your device"
 `POST /auth/signup` → user (unverified) + settings(`onboarding_step="verify"`) + code emailed (console in dev) →
 `POST /auth/verify {code}` → verified, step `name` → the wizard PATCHes `/settings` at each step
 (`name → companion → goals → reminder → done`) → "Enter Buddy" sets `onboarding_complete=true`.
+
+The landing page carries the picked buddy into sign-up as `/signup?buddy=<id>`; EarlyAccess and the wizard preselect it (`companionFromSearch` in `constants.ts`).
 
 Routing guards in `App.tsx`: `/app/*` requires authed **and** onboarded (else → `/auth` or resume `/signup`);
 `/auth` and `/signup` redirect onboarded users to `/app/home`. Legacy users (no settings row) resume at `name`.

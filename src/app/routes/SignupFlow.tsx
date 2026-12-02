@@ -36,6 +36,7 @@ import {
   SIGNUP_STEPS,
   TOPICS,
   companionById,
+  companionFromSearch,
   firstName,
   signupPanelCopy,
   splitTime12h,
@@ -1158,14 +1159,17 @@ export function SignupFlow() {
   const [localStep, setLocalStep] = useState<Step | null>(null);
   const [verification, setVerification] = useState<VerificationInfo | null>(null);
   /** Companion picked on the companion step but not saved yet — drives the right panel live. */
-  const [draftCompanion, setDraftCompanion] = useState<CompanionId | null>(null);
+  // Starts at the buddy picked on the landing page (?buddy=sol), if any.
+  const [draftCompanion, setDraftCompanion] = useState<CompanionId | null>(() =>
+    companionFromSearch(window.location.search),
+  );
 
   // Signed out mid-flow (a 401 → SIGN_OUT): drop any local progress.
   useEffect(() => {
     if (status === "anon") {
       setLocalStep(null);
       setVerification(null);
-      setDraftCompanion(null);
+      setDraftCompanion(companionFromSearch(window.location.search));
     }
   }, [status]);
 

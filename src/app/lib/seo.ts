@@ -11,9 +11,9 @@
 
 export const SITE_ORIGIN = "https://www.buddyai.co.in";
 
-const DEFAULT_TITLE = "buddy.ai · Someone to talk to, day or night";
+const DEFAULT_TITLE = "buddy.ai · Private AI companion and journal, day or night";
 const DEFAULT_DESCRIPTION =
-  "buddy.ai is a private companion and journal for the hard hours. Put it down tonight, in one tap or a few lines, and see what your weeks add up to. Join early access, free while we build.";
+  "A private AI companion and journal. Pick your buddy, Sage, Sol or Ember, talk it through day or night, and track your mood on an emotion map. Free early access.";
 
 interface RouteMeta {
   title: string;
@@ -39,7 +39,7 @@ const ROUTES: Record<string, RouteMeta> = {
   "/signup": {
     title: "Get early access · buddy.ai",
     description:
-      "Create your buddy, pick a companion, and sign up with Google. We are opening access in waves and will email you the moment yours is ready.",
+      "Create your AI buddy for early access: pick Sage, Sol or Ember and sign up with Google. We're opening access in waves and will email you when yours is ready.",
     index: true,
   },
   "/auth": { title: "Sign in · buddy.ai", description: DEFAULT_DESCRIPTION, index: false },

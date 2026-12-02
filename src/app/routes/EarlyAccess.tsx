@@ -9,12 +9,12 @@
  * back.
  */
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ArrowRight, ArrowLeft } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
 import { FieldDark } from "../components/FieldDark";
 import { Logo } from "../components/Logo";
-import { COMPANIONS } from "../lib/constants";
+import { COMPANIONS, companionFromSearch } from "../lib/constants";
 import { oauthRedirectTo, supabase } from "../lib/supabase";
 import { trackEvent } from "../lib/analytics";
 import type { CompanionId } from "../lib/types";
@@ -101,7 +101,9 @@ function GoogleMark() {
 
 export function EarlyAccess() {
   const [step, setStep] = useState<1 | 2>(1);
-  const [companion, setCompanion] = useState<CompanionId>("sage");
+  const { search } = useLocation();
+  // Picked on the landing page? Start there; the person can still change it.
+  const [companion, setCompanion] = useState<CompanionId>(() => companionFromSearch(search) ?? "sage");
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -9,8 +9,8 @@ import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { BookOpen, House, MessageCircle, Settings as Cog, Waves, type LucideIcon } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
-import { Logo } from "../components/Logo";
 import { SiteFooter } from "../components/SiteFooter";
+import { SiteNav } from "../components/SiteNav";
 import { useReveal } from "../lib/useReveal";
 
 const MINT = "#FFD23F";
@@ -110,10 +110,6 @@ const SECTIONS: Section[] = [
 
 const TOUR_CSS = `
 .tr { overflow-x: clip; }
-.tr-nav { max-width: 1180px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.tr-links { display: flex; align-items: center; gap: 26px; font-size: 14px; }
-.tr-links a { color: #B9B1A3; text-decoration: none; transition: color .15s ease; min-height: 44px; display: inline-flex; align-items: center; }
-.tr-links a:hover { color: #F7F3EA; }
 .tr-anchor { scroll-margin-top: 84px; }
 
 /* Every section owns a screen. Generous vertical rhythm is what makes a scroll
@@ -221,8 +217,6 @@ const TOUR_CSS = `
   .tr-limits { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .tr-links { display: none; }
-  .tr-nav { padding: 12px 18px; gap: 12px; }
   .tr-card, .tr-card.flip, .tr-band { padding: 26px 20px; border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -287,28 +281,7 @@ export function Tour() {
     <div className="surface-dark tr">
       <style>{TOUR_CSS}</style>
 
-      <header
-        className="sticky top-0 z-50"
-        style={{
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          background: "rgba(10,9,8,.65)",
-          borderBottom: "1px solid rgba(255,255,255,.07)",
-        }}
-      >
-        <nav className="tr-nav" aria-label="Primary">
-          <Logo tone="dark" to="/" />
-          <div className="tr-links">
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-            <Link to="/#why">Why buddy</Link>
-            <Link to="/#privacy">Privacy</Link>
-          </div>
-          <Link to="/signup" className="btn btn-grad btn-sm">
-            Get early access
-          </Link>
-        </nav>
-      </header>
+      <SiteNav />
 
       <main>
         {/* Intro */}

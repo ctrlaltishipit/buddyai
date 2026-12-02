@@ -9,8 +9,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpRight } from "lucide-react";
 import { BuddyBlob } from "../components/BuddyBlob";
-import { Logo } from "../components/Logo";
 import { SiteFooter } from "../components/SiteFooter";
+import { SiteNav } from "../components/SiteNav";
 import { useReveal } from "../lib/useReveal";
 
 const MINT = "#FFD23F";
@@ -83,10 +83,6 @@ const TRIES: Array<{ label: string; line: string; source?: { text: string; note?
 ];
 
 const ABOUT_CSS = `
-.ab-nav { max-width: 1180px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.ab-links { display: flex; align-items: center; gap: 26px; font-size: 14px; }
-.ab-links a { color: #B9B1A3; text-decoration: none; transition: color .15s ease; min-height: 44px; display: inline-flex; align-items: center; }
-.ab-links a:hover { color: #F7F3EA; }
 .ab-sec { position: relative; }
 .ab-amb { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 .ab-amb .glow { opacity: .5; }
@@ -120,8 +116,6 @@ const ABOUT_CSS = `
 @media (max-width: 860px) { .ab-founder { grid-template-columns: 1fr; gap: 20px; } }
 .ab-p { padding: 22px 24px; border-radius: 18px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.018); }
 @media (max-width: 860px) {
-  .ab-links { display: none; }
-  .ab-nav { padding: 12px 18px; gap: 12px; }
   .ab-band { padding: 32px 24px; }
   .ab-two, .ab-principles { grid-template-columns: 1fr; }
 }
@@ -166,27 +160,7 @@ export function About() {
     <div className="surface-dark" style={{ overflowX: "clip" }}>
       <style>{ABOUT_CSS}</style>
 
-      <header
-        className="sticky top-0 z-50"
-        style={{
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          background: "rgba(10,9,8,.65)",
-          borderBottom: "1px solid rgba(255,255,255,.07)",
-        }}
-      >
-        <nav className="ab-nav" aria-label="Primary">
-          <Logo tone="dark" to="/" />
-          <div className="ab-links">
-            <Link to="/">Home</Link>
-            <Link to="/tour">Inside the app</Link>
-            <Link to="/#privacy">Privacy</Link>
-          </div>
-          <Link to="/signup" className="btn btn-grad btn-sm">
-            Get early access
-          </Link>
-        </nav>
-      </header>
+      <SiteNav />
 
       <main>
         {/* Intro */}
